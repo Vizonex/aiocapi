@@ -68,11 +68,6 @@ typedef struct _aio_capi {
     /* Task Setters */
     int (*Task_SetName)(PyObject* self, PyObject* name);
 
-
-    /* Other Useful Apis, these detect both C & Pure Python types. */
-    int (*IsCoroutine)(PyObject* obj);
-    int (*IsFuture)(PyObject* obj);
-
     int (*Task_Cancel)(PyObject* self, PyObject* msg);
 
     /* 3.11+ */
