@@ -13,11 +13,18 @@ typedef enum FutureState {
     FUT_FINISHED = 2
 };
 
-typedef struct _aio_capi {
+typedef struct _aio_capi AioCAPI;
+
+struct _aio_capi {
 
     /* Types */
     PyTypeObject* Future_Type;
     PyTypeObject* Task_Type;
+
+    /* Exceptions */
+    PyObject* Exc_CancelledError;
+    PyObject* Exc_InvalidStateError;
+
 
     /* Future API */
     PyObject* (*Future_New)(PyObject* loop);
@@ -83,7 +90,7 @@ typedef struct _aio_capi {
     /* Other useful tooling, these detect both pure and C Python types. */
     int (*Asyncio_IsFuture)(PyObject* obj);
     int (*Asyncio_IsCoroutine)(PyObject* obj);
-} AioCAPI;
+};
 
 
 

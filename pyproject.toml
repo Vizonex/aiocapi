@@ -16,5 +16,13 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.dynamic]
 version = {attr = "aiocapi.__version__"}
 
+[dependency-groups]
+dev = [
+    "cython>=3.3.2",
+    "tempita>=0.6.0",
+    "typer>=0.23.2",
+    "urllib3>=2.6.3",
+]
+
 [project.urls]
     repository = "https://github.com/Vizonex/aiocapi.git"

@@ -11,3 +11,9 @@ wheels/
 
 # VSCode settings
 .vscode
+
+# Ruff cache
+.ruff_cache
+
+# NOTE: refs is not a gitignorable thing it is a shortcut
+# to reference materials required to moving code around.
