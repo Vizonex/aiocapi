@@ -19,7 +19,9 @@ typedef struct {
     /* asyncio_CancelledError */
     PyObject* CancelledError;
 
-    PyObject *iscoroutine_typecache;
+    PyObject* iscoroutine_typecache;
+    PyObject* asyncio_iscoroutine_func; 
+    PyObject* asyncio_task_get_stack_func;
 } mod_state;
 
 static mod_state*
@@ -42,6 +44,12 @@ get_mod_state(PyObject* mod)
     (Py_IS_TYPE(obj, MOD_STATE_CAST(state)->TaskType) || \
      PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->TaskType))
 
+/* Other useful macros, this one is good for repetattive cases. */
+#define RETURN_PYOBJECT_IF_NOT_NULL(attr) \
+    if (attr) {                           \
+        return Py_NewRef(attr);           \
+    }                                     \
+    Py_RETURN_NONE
 
 
 /* Future and Task types that can be implemented accross the board. */
@@ -90,7 +98,7 @@ int task_tp_check(void* state, PyObject* self){
     if (!_Future_Check(state, self)){
         PyErr_Format(
             PyExc_TypeError,
-            "self should be a C Future instance not %s",
+            "self should be a C Task instance not %s",
             Py_TYPE(self)->tp_name
         );
         return -1; 

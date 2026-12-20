@@ -61,8 +61,29 @@ typedef struct {
 } FutureObj;
 
 typedef struct {
-    /* TODO: paste TaskObj fields for 3.11 */
     PyObject_HEAD
+    PyObject* task_loop;
+    PyObject* task_callback0;
+    PyObject* task_context0;
+    PyObject* task_callbacks;
+    PyObject* task_exception;
+    PyObject* task_exception_tb;
+    PyObject* task_result;
+    PyObject* task_source_tb;
+    PyObject* task_cancel_msg;
+    fut_state task_state;
+    int task_log_tb;
+    int task_blocking;
+    PyObject* dict;
+    PyObject* task_weakreflist;
+    PyObject* task_cancelled_exc;
+    PyObject *task_fut_waiter;
+    PyObject *task_coro;
+    PyObject *task_name;
+    PyObject *task_context;
+    int task_must_cancel;
+    int task_log_destroy_pending;
+    int task_num_cancels_requested;
 } TaskObj;
 
 
@@ -173,6 +194,70 @@ future_get_result(void* state, FutureObj *fut, PyObject **result)
     Py_INCREF(fut->fut_result);
     *result = fut->fut_result;
     return 0;
+}
+
+static int
+_is_coroutine(void* state, PyObject *coro)
+{
+    /* 'coro' is not a native coroutine, call asyncio.iscoroutine()
+       to check if it's another coroutine flavour.
+
+       Do this check after 'future_init()'; in case we need to raise
+       an error, __del__ needs a properly initialized object.
+    */
+    PyObject *res = PyObject_CallOneArg(MOD_STATE_CAST(state)->asyncio_iscoroutine_func, coro);
+    if (res == NULL) {
+        return -1;
+    }
+
+    int is_res_true = PyObject_IsTrue(res);
+    Py_DECREF(res);
+    if (is_res_true <= 0) {
+        return is_res_true;
+    }
+    PyObject* iscoroutine_typecache = MOD_STATE_CAST(state)->iscoroutine_typecache;
+
+    if (PySet_GET_SIZE(iscoroutine_typecache) < 100) {
+        /* Just in case we don't want to cache more than 100
+           positive types.  That shouldn't ever happen, unless
+           someone stressing the system on purpose.
+        */
+        if (PySet_Add(iscoroutine_typecache, (PyObject*) Py_TYPE(coro))) {
+            return -1;
+        }
+    }
+
+    return 1;
+}
+
+
+static inline int
+is_coroutine(void* state, PyObject *coro)
+{
+    if (PyCoro_CheckExact(coro)) {
+        return 1;
+    }
+
+    /* Check if `type(coro)` is in the cache.
+       Caching makes is_coroutine() function almost as fast as
+       PyCoro_CheckExact() for non-native coroutine-like objects
+       (like coroutines compiled with Cython).
+
+       asyncio.iscoroutine() has its own type caching mechanism.
+       This cache allows us to avoid the cost of even calling
+       a pure-Python function in 99.9% cases.
+    */
+    int has_it = PySet_Contains(
+        MOD_STATE_CAST(state)->iscoroutine_typecache, (PyObject*) Py_TYPE(coro));
+    if (has_it == 0) {
+        /* type(coro) is not in iscoroutine_typecache */
+        return _is_coroutine(state, coro);
+    }
+
+    /* either an error has occurred or
+       type(coro) is in iscoroutine_typecache
+    */
+    return has_it;
 }
 
 
@@ -563,6 +648,7 @@ aiocapi_311_Future_GetException(void* state, PyObject* self, PyObject** exceptio
         return 1;
     }
     // No exception raised, this is safe.
+    // TODO: Cython implementation should return as None if 0.
     *exception = NULL;
     return 0;
 }
@@ -596,26 +682,23 @@ aiocapi_311_Task_GetCoro(void* state, PyObject* self)
      *
      * Capsule slot: AioCAPI.Task_GetCoro
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_GetCoro is not implemented yet");
-    return NULL;
+    
+    if (task_tp_check(state, self) < 0){
+        return NULL;
+    }
+    TaskObj* task = _Task_CAST(self);
+    /* TaskObj_get_coro implementaiton */
+    RETURN_PYOBJECT_IF_NOT_NULL(task->task_coro); 
 }
 
 static PyObject*
 aiocapi_311_Task_GetName(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Task_GetName for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetName
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_GetName is not implemented yet");
-    return NULL;
+    if (task_tp_check(state, self) < 0){
+        return NULL;
+    }
+    TaskObj* task = _Task_CAST(self);
+    RETURN_PYOBJECT_IF_NOT_NULL(task->task_name);
 }
 
 static PyObject*
@@ -630,8 +713,11 @@ aiocapi_311_Task_GetConext(void* state, PyObject* self)
      *
      * Capsule slot: AioCAPI.Task_GetConext
      */
+
+    // This function is not implemented in 3.11 explain when it's
+    // implemented instead so that developers aren't confused.
     PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_GetConext is not implemented yet");
+                    "Task_GetConext is not implemented until 3.12");
     return NULL;
 }
 
@@ -647,9 +733,16 @@ aiocapi_311_Task_GetStack(void* state, PyObject* self, int limit)
      *
      * Capsule slot: AioCAPI.Task_GetStack
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_GetStack is not implemented yet");
-    return NULL;
+    PyObject* _limit = PyLong_FromLong((long)limit);
+    if (_limit == NULL){
+        return NULL;
+    }
+    PyObject* ret = PyObject_CallFunctionObjArgs(
+        MOD_STATE_CAST(state)->asyncio_task_get_stack_func, 
+        self, _limit, NULL
+    );
+    Py_DECREF(_limit);
+    return ret;
 }
 
 static int
@@ -664,9 +757,22 @@ aiocapi_311_Task_SetName(void* state, PyObject* self, PyObject* name)
      *
      * Capsule slot: AioCAPI.Task_SetName
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_SetName is not implemented yet");
-    return -1;
+
+    if (task_tp_check(state, self) < 0){
+        return NULL;
+    }
+    TaskObj* task = _Task_CAST(self);
+
+    if (!PyUnicode_CheckExact(name)) {
+        name = PyObject_Str(name);
+        if (name == NULL) {
+            return -1;
+        }
+    } else {
+        Py_INCREF(name);
+    }
+    Py_XSETREF(task->task_name, name);
+    return 0;
 }
 
 static int
@@ -681,9 +787,53 @@ aiocapi_311_Task_Cancel(void* state, PyObject* self, PyObject* msg)
      *
      * Capsule slot: AioCAPI.Task_Cancel
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_Cancel is not implemented yet");
-    return -1;
+    if (task_tp_check(state, self) < 0){
+        return NULL;
+    }
+    TaskObj* task = _Task_CAST(self);
+
+    task->task_log_tb = 0;
+
+    if (task->task_state != STATE_PENDING) {
+        return -1;
+    }
+
+    task->task_num_cancels_requested += 1;
+
+    // Controversal lines are kept out of the C-API see 3.11's _asyncio_Task_cancel_impl
+    // for detailed explanation otherwise see: https://github.com/python/cpython/pull/31394#issuecomment-1053545331
+
+    if (task->task_fut_waiter) {
+        PyObject *res;
+        int is_true;
+
+        PyObject* cancel_name = PyUnicode_InternFromString("cancel");
+        if (cancel_name == NULL){
+            return -1;
+        }
+        /* XXX: You don't know if the object is a C Future or not so 
+        this is the safer route. */
+        res = PyObject_CallMethodOneArg(task->task_fut_waiter,
+                                    cancel_name, msg);
+        if (res == NULL) {
+            return NULL;
+        }
+
+        is_true = PyObject_IsTrue(res);
+        Py_DECREF(res);
+        if (is_true < 0) {
+            return -1;
+        }
+
+        if (is_true) {
+            return 1;
+        }
+    }
+
+    task->task_must_cancel = 1;
+    Py_XINCREF(msg);
+    Py_XSETREF(task->task_cancel_msg, msg);
+    return 0;
 }
 
 static int
@@ -698,60 +848,60 @@ aiocapi_311_Task_Cancelling(void* state, PyObject* self)
      *
      * Capsule slot: AioCAPI.Task_Cancelling
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_Cancelling is not implemented yet");
-    return -1;
+    if (task_tp_check(state, self) < 0){
+        return -1;
+    }
+    /* TODO: Cython version can have _num_cancels_requested 
+        wrapped as an inlined cdef property without being costly
+        on performance SEE: https://cython.readthedocs.io/en/stable/src/userguide/extension_types.html#c-inline-properties
+    */
+    return _Task_CAST(self)->task_num_cancels_requested;
 }
 
 static int
 aiocapi_311_Task_Uncancel(void* state, PyObject* self, PyObject* msg)
 {
-    /* TODO(aiocapi): implement Task_Uncancel for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_Uncancel
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_Uncancel is not implemented yet");
-    return -1;
+    if (task_tp_check(state, self) < 0){
+        return -1;
+    }
+    TaskObj* task = _Task_CAST(self);
+
+    if (task->task_num_cancels_requested > 0){
+        task->task_num_cancels_requested -= 1;
+    }
+    return task->task_num_cancels_requested;
 }
 
 static int
 aiocapi_311_Asyncio_IsFuture(void* state, PyObject* obj)
 {
-    /* TODO(aiocapi): implement Asyncio_IsFuture for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Asyncio_IsFuture
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Asyncio_IsFuture is not implemented yet");
-    return -1;
+    // Funciton is mostly custom (but wanted nevertheless)
+    // it checks for both C and Pure Python implementations. 
+    // 1. Check for C Future & C Task's first (C Python)
+    // 2. Check for the _asyncio_future_blocking attribute. (Pure Python)
+    // if you think there should be a seperated version 
+    // for just checking C vs Pure Python, do not hesitate 
+    // to throw an issue.
+
+    // Python equivilent
+    //  import typing
+    //  def Asyncio_IsFuture(obj: typing.Any) -> bool:
+    //      if isintance(obj, (asyncio.Future, asyncio.Task)):
+    //          return True
+    //      return hasattr(obj, "_asyncio_future_blocking")
+    
+    // C Python Check
+    if (_Future_Check(state, obj) || _Task_Check(state, obj)){
+        return 1;
+    }
+    // Pure Python Check
+    return PyObject_HasAttrString(obj, "_asyncio_future_blocking");
 }
 
 static int
 aiocapi_311_Asyncio_IsCoroutine(void* state, PyObject* obj)
 {
-    /* TODO(aiocapi): implement Asyncio_IsCoroutine for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Asyncio_IsCoroutine
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Asyncio_IsCoroutine is not implemented yet");
-    return -1;
+    return is_coroutine(state, obj);
 }
 
 

@@ -1,11 +1,22 @@
+#ifndef __AIOCAPI_CYTHON_TYPES_H__
+#define __AIOCAPI_CYTHON_TYPES_H__
 
-#ifndef ___ASYNCIO_TYPES_H__
-#define ___ASYNCIO_TYPES_H__
+/* Cython Needs the Types for maximizing performance which
+can enable faster C Extension classes. It should be noted
+that this has already been battle-tested and proven to 
+work inside of winloop and There is no need to rid of this
+file until Cython wants to make it's own solution to 
+cdef class MyFuture(Future) for me :) 
+
+IF winloop is has hit EOL I've permalinked it. 
+SEE: https://github.com/Vizonex/Winloop/blob/007ab4291e8a3f9f6fbdb4d67e495fb2415e40dd/winloop/includes/asyncio_types.h#L1
+
+The file ahs renamed the macros to CYTHON_ASYNCIO to be more approperate
+to it's actual usage.
+*/
+
 
 /* Newest Supported Python Version: 3.16 */
-/* XXX: This file is temporary until it can be fully seperated 
-into aiocapi/lib/future_{version}.h files. */
-
 
 #ifdef __cplusplus
 extern "C" {
@@ -13,15 +24,15 @@ extern "C" {
 
 #include <Python.h>
 
-#define CPYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
-#define CPYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
+#define CYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
+#define CYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
 
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 9)
-    #define CPYTHON_ASYNCIO_39
+    #define CYTHON_ASYNCIO_39
 #endif
 
-#ifdef CPYTHON_ASYNCIO_39
+#ifdef CYTHON_ASYNCIO_39
 
 /* enums */
 typedef enum fut_state {
@@ -74,10 +85,10 @@ typedef struct TaskObj {
 #endif /* 3.9 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
-    #define CPYTHON_ASYNCIO_310
+    #define CYTHON_ASYNCIO_310
 #endif
 
-#ifdef CPYTHON_ASYNCIO_310
+#ifdef CYTHON_ASYNCIO_310
 
 /* enums */
 typedef enum fut_state {
@@ -132,10 +143,10 @@ typedef struct TaskObj {
 #endif /* 3.10 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 11)
-    #define CPYTHON_ASYNCIO_311
+    #define CYTHON_ASYNCIO_311
 #endif
 
-#ifdef CPYTHON_ASYNCIO_311
+#ifdef CYTHON_ASYNCIO_311
 
 /* enums */
 typedef enum fut_state {
@@ -193,10 +204,10 @@ typedef struct TaskObj {
 #endif /* 3.11 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 12)
-    #define CPYTHON_ASYNCIO_312
+    #define CYTHON_ASYNCIO_312
 #endif
 
-#ifdef CPYTHON_ASYNCIO_312
+#ifdef CYTHON_ASYNCIO_312
 
 /* enums */
 typedef enum fut_state {
@@ -231,12 +242,12 @@ typedef struct {
     PyObject *task_callback0;
     PyObject *task_context0;
     PyObject *task_callbacks;
-    PyObject *task_exception; 
+    PyObject *task_exception;
     PyObject *task_exception_tb;
     PyObject *task_result;
-    PyObject *task_source_tb; 
-    PyObject *task_cancel_msg; 
-    fut_state task_state; 
+    PyObject *task_source_tb;
+    PyObject *task_cancel_msg;
+    fut_state task_state;
     int task_log_tb;
     int task_blocking;
     PyObject *dict;
@@ -254,10 +265,10 @@ typedef struct {
 #endif /* 3.12 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 13)
-    #define CPYTHON_ASYNCIO_313
+    #define CYTHON_ASYNCIO_313
 #endif
 
-#ifdef CPYTHON_ASYNCIO_313
+#ifdef CYTHON_ASYNCIO_313
 
 /* enums */
 typedef enum fut_state {
@@ -290,7 +301,7 @@ typedef struct TaskObj {
     PyObject *task_callback0;
     PyObject *task_context0;
     PyObject *task_callbacks;
-    PyObject *task_exception; 
+    PyObject *task_exception;
     PyObject *task_exception_tb;
     PyObject *task_result;
     PyObject *task_source_tb;
@@ -311,10 +322,10 @@ typedef struct TaskObj {
 #endif /* 3.13 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 14)
-    #define CPYTHON_ASYNCIO_314
+    #define CYTHON_ASYNCIO_314
 #endif
 
-#ifdef CPYTHON_ASYNCIO_314
+#ifdef CYTHON_ASYNCIO_314
 
 #include <stdint.h>
 
@@ -383,10 +394,10 @@ typedef struct TaskObj {
 #endif /* 3.14 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 15)
-    #define CPYTHON_ASYNCIO_315
+    #define CYTHON_ASYNCIO_315
 #endif
 
-#ifdef CPYTHON_ASYNCIO_315
+#ifdef CYTHON_ASYNCIO_315
 
 #include <stdint.h>
 
@@ -425,8 +436,8 @@ typedef struct FutureObj {
 
 typedef struct TaskObj {
     PyObject_HEAD
-    PyObject *task_loop; 
-    PyObject *task_callback0; 
+    PyObject *task_loop;
+    PyObject *task_callback0;
     PyObject *task_context0;
     PyObject *task_callbacks;
     PyObject *task_exception;
@@ -457,10 +468,10 @@ typedef struct TaskObj {
 #endif /* 3.15 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 16)
-    #define CPYTHON_ASYNCIO_316
+    #define CYTHON_ASYNCIO_316
 #endif
 
-#ifdef CPYTHON_ASYNCIO_316
+#ifdef CYTHON_ASYNCIO_316
 
 #include <stdint.h>
 
@@ -532,15 +543,15 @@ typedef struct TaskObj {
 #endif /* 3.16 */
 
 
-#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < CPYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION)
+#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < CYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION)
     #error "your version of python is not supported please upgrade to 3.9 or higher"
 #endif
 
-#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > CPYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION)
+#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > CYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION)
     #error "your version of python is not supported at the moment please throw an issue"
 #endif
 
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
-#endif /* ___ASYNCIO_TYPES_H__ */
+#endif // __AIOCAPI_CYTHON_TYPES_H__
