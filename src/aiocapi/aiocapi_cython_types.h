@@ -8,7 +8,7 @@ work inside of winloop and There is no need to rid of this
 file until Cython wants to make it's own solution to 
 cdef class MyFuture(Future) for me :) 
 
-IF winloop is has hit EOL I've permalinked it. 
+IF winloop has hit EOL with files removed, I've permalinked it. 
 SEE: https://github.com/Vizonex/Winloop/blob/007ab4291e8a3f9f6fbdb4d67e495fb2415e40dd/winloop/includes/asyncio_types.h#L1
 
 The file has renamed the macros to CYTHON_ASYNCIO to be more approperate
