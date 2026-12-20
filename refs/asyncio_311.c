@@ -1,6 +1,6 @@
-// NOTE: This script is from https://github.com/python/cpython/blob/3.11/Modules/_asynciomodule.c
-// it is to be kept around as reference material until everything needed has been moved.
-// DO NOT DELETE UNLESS YOU ARE 100% SURE you got everything needed!!!
+// NOTE: This file is from https://github.com/python/cpython/blob/3.11/Modules/_asynciomodule.c
+// Reference material for layouts and private helpers.
+// DO NOT DELETE until this version's capsule impl is done.
 #ifndef Py_BUILD_CORE_BUILTIN
 #  define Py_BUILD_CORE_MODULE 1
 #endif
