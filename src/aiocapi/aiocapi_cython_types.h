@@ -11,7 +11,7 @@ cdef class MyFuture(Future) for me :)
 IF winloop is has hit EOL I've permalinked it. 
 SEE: https://github.com/Vizonex/Winloop/blob/007ab4291e8a3f9f6fbdb4d67e495fb2415e40dd/winloop/includes/asyncio_types.h#L1
 
-The file ahs renamed the macros to CYTHON_ASYNCIO to be more approperate
+The file has renamed the macros to CYTHON_ASYNCIO to be more approperate
 to it's actual usage.
 */
 
