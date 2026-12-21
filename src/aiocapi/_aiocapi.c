@@ -1,7 +1,7 @@
 #define PY_SSIZE_T_CLEAN
  /* We don't use the CAPI here only job we have here 
   * is setting it up. */
-// #define AIOCAPI_OMIT_API
+#define AIOCAPI_OMIT_API
 #include <Python.h>
 
 #include "lib/state.h"

@@ -6,8 +6,6 @@ extern "C" {
 #endif
 
 #include <Python.h>
-#include "datetime.h"
-
 
 #define AioCAPI_MODULE_NAME "aiocapi._aiocapi"
 #define AioCAPI_CAPI_NAME "CAPI"
