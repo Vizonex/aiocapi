@@ -15,5 +15,9 @@ wheels/
 # Ruff cache
 .ruff_cache
 
+# Compiled Python Binaries
+*.pyd
+*.so
+
 # NOTE: refs is not a gitignorable thing it is a shortcut
 # to reference materials required to moving code around.

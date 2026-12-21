@@ -28,6 +28,8 @@
 extern "C" {
 #endif
 
+/* get the capsule for later, it's a special tool that we save for later... */
+#include "../aiocapi.h"
 #include "state.h"
 #include "pythoncapi_compat.h"
 
@@ -197,6 +199,44 @@ future_get_result(void* state, FutureObj *fut, PyObject **result)
 }
 
 static int
+call_soon(void* state, PyObject *loop, PyObject *func, PyObject *arg, PyObject *ctx)
+{
+    PyObject *handle;
+    PyObject *stack[3];
+    Py_ssize_t nargs;
+
+    if (ctx == NULL) {
+        handle = PyObject_CallMethodObjArgs(
+            loop, MOD_STATE_CAST(state)->call_soon_name, func, arg, NULL);
+    }
+    else {
+        /* Use FASTCALL to pass a keyword-only argument to call_soon */
+        PyObject *callable = PyObject_GetAttr(loop, MOD_STATE_CAST(state)->call_soon_name);
+        if (callable == NULL) {
+            return -1;
+        }
+
+        /* All refs in 'stack' are borrowed. */
+        nargs = 1;
+        stack[0] = func;
+        if (arg != NULL) {
+            stack[1] = arg;
+            nargs++;
+        }
+        stack[nargs] = (PyObject *)ctx;
+
+        handle = PyObject_Vectorcall(callable, stack, nargs, MOD_STATE_CAST(state)->context_kwname);
+        Py_DECREF(callable);
+    }
+
+    if (handle == NULL) {
+        return -1;
+    }
+    Py_DECREF(handle);
+    return 0;
+}
+
+static int
 _is_coroutine(void* state, PyObject *coro)
 {
     /* 'coro' is not a native coroutine, call asyncio.iscoroutine()
@@ -268,10 +308,10 @@ is_coroutine(void* state, PyObject *coro)
 static PyObject*
 aiocapi_311_Future_New(void* state, PyObject* loop)
 {
-    /* Call asyncio.Future.__new__ and then Future.__init__ 
-     * this simulates a direct call making it possible not to need
-     * implmeneting future_init cutting down the costliness of the
-     * code. */ 
+    // Call asyncio.Future.__new__ and then Future.__init__ 
+    // this simulates a direct call making it possible not to need
+    // implmeneting future_init cutting down the costliness of the
+    // code.
     PyObject* self = future_tp_alloc(state);
     if (self == NULL){
         return NULL;
@@ -392,15 +432,6 @@ aiocapi_311_Future_Done(void* state, PyObject* self)
 static int
 aiocapi_311_Future_Cancelled(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Future_Cancelled for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_Cancelled
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
@@ -410,51 +441,204 @@ aiocapi_311_Future_Cancelled(void* state, PyObject* self)
 }
 
 static int
-aiocapi_311_Future_AddDoneCallback(void* state, PyObject* self, PyObject* fn)
+aiocapi_311_Future_AddDoneCallback(void* state, PyObject* self, PyObject* fn, PyObject* context)
 {
-    /* TODO(aiocapi): implement Future_AddDoneCallback for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_AddDoneCallback
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Future_AddDoneCallback is not implemented yet");
-    return -1;
+    if (future_tp_check(state, self) < 0){
+        return -1;
+    }
+
+    FutureObj* fut = _Future_CAST(self);
+    /* Order is a little out of place but this is for a performance boost */
+    if (!future_is_alive(fut)) {
+        PyErr_SetString(PyExc_RuntimeError, "uninitialized Future object");
+        return -1;
+    }
+
+    if (context == NULL){
+        context = PyContext_CopyCurrent();
+        if (context == NULL){
+            return -1;
+        }
+    }
+
+    if (fut->fut_state != STATE_PENDING) {
+        /* The future is done/cancelled, so schedule the callback
+           right away. NOTE: passing self is easier than re-casting again. */
+        if (call_soon(state, fut->fut_loop, fn, self, context) < 0) {
+            return -1;
+        }
+    }
+    else {
+        /* The future is pending, add a callback.
+
+           Callbacks in the future object are stored as follows:
+
+              callback0 -- a pointer to the first callback
+              callbacks -- a list of 2nd, 3rd, ... callbacks
+
+           Invariants:
+
+            * callbacks != NULL:
+                There are some callbacks in in the list.  Just
+                add the new callback to it.
+
+            * callbacks == NULL and callback0 == NULL:
+                This is the first callback.  Set it to callback0.
+
+            * callbacks == NULL and callback0 != NULL:
+                This is a second callback.  Initialize callbacks
+                with a new list and add the new callback to it.
+        */
+
+        if (fut->fut_callbacks == NULL && fut->fut_callback0 == NULL) {
+            Py_INCREF(fn);
+            fut->fut_callback0 = fn;
+            Py_INCREF(context);
+            fut->fut_context0 = context;
+        }
+        else {
+            PyObject *tup = PyTuple_New(2);
+            if (tup == NULL) {
+                return -1;
+            }
+            Py_INCREF(fn);
+            PyTuple_SET_ITEM(tup, 0, fn);
+            Py_INCREF(context);
+            PyTuple_SET_ITEM(tup, 1, (PyObject *)context);
+
+            if (fut->fut_callbacks != NULL) {
+                int err = PyList_Append(fut->fut_callbacks, tup);
+                if (err) {
+                    Py_DECREF(tup);
+                    return -1;
+                }
+                Py_DECREF(tup);
+            }
+            else {
+                fut->fut_callbacks = PyList_New(1);
+                if (fut->fut_callbacks == NULL) {
+                    Py_DECREF(tup);
+                    return -1;
+                }
+
+                PyList_SET_ITEM(fut->fut_callbacks, 0, tup);  /* borrow */
+            }
+        }
+    }
+    return 0;
 }
 
-static int
+static Py_ssize_t
 aiocapi_311_Future_RemoveDoneCallback(void* state, PyObject* self, PyObject* fn)
 {
-    /* TODO(aiocapi): implement Future_RemoveDoneCallback for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_RemoveDoneCallback
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Future_RemoveDoneCallback is not implemented yet");
+    if (future_tp_check(state, self) < 0){
+        return -1;
+    }
+    FutureObj* fut = _Future_CAST(self);
+
+    /* inlined version of _asyncio_Future_remove_done_callback */
+
+    PyObject *newlist;
+    Py_ssize_t len, i, j=0;
+    Py_ssize_t cleared_callback0 = 0;
+
+    ENSURE_FUTURE_ALIVE(state, fut, -1)
+
+    if (fut->fut_callback0 != NULL) {
+        int cmp = PyObject_RichCompareBool(fut->fut_callback0, fn, Py_EQ);
+        if (cmp == -1) {
+            return -1;
+        }
+        if (cmp == 1) {
+            /* callback0 == fn */
+            Py_CLEAR(fut->fut_callback0);
+            Py_CLEAR(fut->fut_context0);
+            cleared_callback0 = 1;
+        }
+    }
+
+    if (fut->fut_callbacks == NULL) {
+        return cleared_callback0;
+    }
+
+    len = PyList_GET_SIZE(fut->fut_callbacks);
+    if (len == 0) {
+        Py_CLEAR(fut->fut_callbacks);
+        return cleared_callback0;
+    }
+
+    if (len == 1) {
+        PyObject *cb_tup = PyList_GET_ITEM(fut->fut_callbacks, 0);
+        int cmp = PyObject_RichCompareBool(
+            PyTuple_GET_ITEM(cb_tup, 0), fn, Py_EQ);
+        if (cmp == -1) {
+            return -1;
+        }
+        if (cmp == 1) {
+            /* callbacks[0] == fn */
+            Py_CLEAR(fut->fut_callbacks);
+            return 1 + cleared_callback0;
+        }
+        /* callbacks[0] != fn and len(callbacks) == 1 */
+        return cleared_callback0;
+    }
+
+    newlist = PyList_New(len);
+    if (newlist == NULL) {
+        return -1;
+    }
+
+    // Beware: PyObject_RichCompareBool below may change fut_callbacks.
+    // See GH-97592.
+    for (i = 0;
+         fut->fut_callbacks != NULL && i < PyList_GET_SIZE(fut->fut_callbacks);
+         i++) {
+        int ret;
+        PyObject *item = PyList_GET_ITEM(fut->fut_callbacks, i);
+        Py_INCREF(item);
+        ret = PyObject_RichCompareBool(PyTuple_GET_ITEM(item, 0), fn, Py_EQ);
+        if (ret == 0) {
+            if (j < len) {
+                PyList_SET_ITEM(newlist, j, item);
+                j++;
+                continue;
+            }
+            ret = PyList_Append(newlist, item);
+        }
+        Py_DECREF(item);
+        if (ret < 0) {
+            goto fail;
+        }
+    }
+
+    // Note: fut_callbacks may have been cleared.
+    if (j == 0 || fut->fut_callbacks == NULL) {
+        Py_CLEAR(fut->fut_callbacks);
+        Py_DECREF(newlist);
+        return (len + cleared_callback0);
+    }
+
+    if (j < len) {
+        Py_SET_SIZE(newlist, j);
+    }
+    j = PyList_GET_SIZE(newlist);
+    len = PyList_GET_SIZE(fut->fut_callbacks);
+    if (j != len) {
+        if (PyList_SetSlice(fut->fut_callbacks, 0, len, newlist) < 0) {
+            goto fail;
+        }
+    }
+    Py_DECREF(newlist);
+    return (len - j + cleared_callback0);
+
+fail:
+    Py_DECREF(newlist);
     return -1;
 }
 
 static int
 aiocapi_311_Future_GetState(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Future_GetState for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetState
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
@@ -465,22 +649,11 @@ aiocapi_311_Future_GetState(void* state, PyObject* self)
         return -1;
     }
     return fut->fut_state;
-
 }
 
 static PyObject*
 aiocapi_311_Future_GetLoop(void* state, PyObject* self)
-{
-    /* TODO(aiocapi): implement Future_GetLoop for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetLoop
-     */
-    
+{    
     if (future_tp_check(state, self) < 0){
         return NULL;
     }
@@ -494,17 +667,7 @@ aiocapi_311_Future_GetLoop(void* state, PyObject* self)
 
 static PyObject*
 aiocapi_311_Future_GetCallbacks(void* state, PyObject* self)
-{
-    /* TODO(aiocapi): implement Future_GetCallbacks for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetCallbacks
-     */
-    
+{    
     if (future_tp_check(state, self) < 0){
         return NULL;
     }
@@ -563,16 +726,6 @@ aiocapi_311_Future_GetCallbacks(void* state, PyObject* self)
 static int
 aiocapi_311_Future_GetResult(void* state, PyObject* self, PyObject** result)
 {
-    /* TODO(aiocapi): implement Future_GetResult for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetResult
-     */
-
     /* _asyncio_Future_result_impl done a bit better */
 
     if (future_tp_check(state, self) < 0){
@@ -607,15 +760,6 @@ aiocapi_311_Future_GetResult(void* state, PyObject* self, PyObject** result)
 static int
 aiocapi_311_Future_GetException(void* state, PyObject* self, PyObject** exception)
 {
-    /* TODO(aiocapi): implement Future_GetException for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetException
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
@@ -665,24 +809,80 @@ aiocapi_311_Task_New(void* state, PyObject* coro, PyObject* loop, PyObject* name
      *
      * Capsule slot: AioCAPI.Task_New
      */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_311_Task_New is not implemented yet");
+
+    // XXX: eager_start is omitted with no error raised
+    // This is unlike the PEP draft written for a simillar implementation.
+    // It's a better decision to just to ignore configurations for multiple 
+    // version use-cases.
+
+    // TODO: We could probably get away with copying _asyncio_Task___init___impl
+    // if something faster is requested.
+
+
+    // give task the memory (Task.__new__)
+    PyObject* self = task_tp_alloc(state);
+    if (self == NULL){
+        return NULL;
+    }
+
+    /* Pack arguments letting Task.__init__ do the work is safer 
+       than not letting it have anything at all. */
+    PyObject* args = PyTuple_Pack(1, coro);
+    if (args == NULL){
+        Py_DECREF(self);
+        return NULL;
+    }
+
+    PyObject* kwds = PyDict_New();
+    if (kwds == NULL){
+        Py_DECREF(kwds);
+        return NULL;
+    } 
+
+    /* Build keyword arguments
+        NOTE: Cython can set these up with None 
+            passed and it will still continue to 
+            work however will ensure Py_None is 
+            also checked as a performance boost
+            until a full _asyncio_Task___init___impl 
+            is added in.
+    */
+    if ((loop != NULL) && (loop != Py_None)){
+        if (PyDict_SetItemString(kwds, "loop", loop) < 0){
+            goto fail;
+        }
+    }
+
+    if ((name != NULL) && (name != Py_None)){
+        if (PyDict_SetItemString(kwds, "name", name) < 0){
+            goto fail;
+        }
+    }
+
+    if ((context != NULL) && (context != Py_None)){
+        if (PyDict_SetItemString(kwds, "context", name) < 0){
+            goto fail;
+        }
+    }
+
+    PyTypeObject* tp = MOD_STATE_CAST(state)->TaskType;
+
+    if (tp->tp_init(self, args, kwds) < 0){
+        goto fail;
+    }
+    Py_DECREF(args);
+    Py_DECREF(kwds);
+    return self;
+fail:
+    Py_DECREF(self);
+    Py_DECREF(args);
+    Py_DECREF(kwds);
     return NULL;
 }
 
 static PyObject*
 aiocapi_311_Task_GetCoro(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Task_GetCoro for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetCoro
-     */
-    
     if (task_tp_check(state, self) < 0){
         return NULL;
     }
@@ -704,15 +904,7 @@ aiocapi_311_Task_GetName(void* state, PyObject* self)
 static PyObject*
 aiocapi_311_Task_GetConext(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Task_GetConext for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetConext
-     */
+    /* MARK: NOTIMPLEMENTED UNTIL (3.12) */
 
     // This function is not implemented in 3.11 explain when it's
     // implemented instead so that developers aren't confused.
@@ -724,15 +916,6 @@ aiocapi_311_Task_GetConext(void* state, PyObject* self)
 static PyObject*
 aiocapi_311_Task_GetStack(void* state, PyObject* self, int limit)
 {
-    /* TODO(aiocapi): implement Task_GetStack for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetStack
-     */
     PyObject* _limit = PyLong_FromLong((long)limit);
     if (_limit == NULL){
         return NULL;
@@ -748,18 +931,8 @@ aiocapi_311_Task_GetStack(void* state, PyObject* self, int limit)
 static int
 aiocapi_311_Task_SetName(void* state, PyObject* self, PyObject* name)
 {
-    /* TODO(aiocapi): implement Task_SetName for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_SetName
-     */
-
     if (task_tp_check(state, self) < 0){
-        return NULL;
+        return -1;
     }
     TaskObj* task = _Task_CAST(self);
 
@@ -778,17 +951,8 @@ aiocapi_311_Task_SetName(void* state, PyObject* self, PyObject* name)
 static int
 aiocapi_311_Task_Cancel(void* state, PyObject* self, PyObject* msg)
 {
-    /* TODO(aiocapi): implement Task_Cancel for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_Cancel
-     */
     if (task_tp_check(state, self) < 0){
-        return NULL;
+        return -1;
     }
     TaskObj* task = _Task_CAST(self);
 
@@ -816,7 +980,7 @@ aiocapi_311_Task_Cancel(void* state, PyObject* self, PyObject* msg)
         res = PyObject_CallMethodOneArg(task->task_fut_waiter,
                                     cancel_name, msg);
         if (res == NULL) {
-            return NULL;
+            return -1;
         }
 
         is_true = PyObject_IsTrue(res);
@@ -839,19 +1003,10 @@ aiocapi_311_Task_Cancel(void* state, PyObject* self, PyObject* msg)
 static int
 aiocapi_311_Task_Cancelling(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Task_Cancelling for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_Cancelling
-     */
     if (task_tp_check(state, self) < 0){
         return -1;
     }
-    /* TODO: Cython version can have _num_cancels_requested 
+    /* IDEA: Cython version can have _num_cancels_requested 
         wrapped as an inlined cdef property without being costly
         on performance SEE: https://cython.readthedocs.io/en/stable/src/userguide/extension_types.html#c-inline-properties
     */
@@ -859,7 +1014,7 @@ aiocapi_311_Task_Cancelling(void* state, PyObject* self)
 }
 
 static int
-aiocapi_311_Task_Uncancel(void* state, PyObject* self, PyObject* msg)
+aiocapi_311_Task_Uncancel(void* state, PyObject* self)
 {
     if (task_tp_check(state, self) < 0){
         return -1;
@@ -903,6 +1058,78 @@ aiocapi_311_Asyncio_IsCoroutine(void* state, PyObject* obj)
 {
     return is_coroutine(state, obj);
 }
+
+/***************************************************************************
+ * Capsule Setup implementation                                            *
+ ***************************************************************************/
+
+static void
+_capsule_free(AioCAPI* capi)
+{
+    PyMem_Free(capi);
+}
+
+static void
+_capsule_destructor(PyObject* o)
+{
+    AioCAPI* capi =
+        (AioCAPI*)PyCapsule_GetPointer(o, AioCAPI_CAPSULE_NAME);
+    _capsule_free(capi);
+}
+
+static PyObject*
+new_capsule(mod_state* state) 
+{
+    AioCAPI* capi = (AioCAPI*)PyMem_Malloc(sizeof(AioCAPI));
+    if (capi == NULL){
+        PyErr_NoMemory();
+        return NULL;
+    }
+    capi->state = ((void*)state);
+    capi->version = AioCAPI_VERSION;
+
+    /* Types & Exceptions */
+    capi->Future_Type = state->FutureType;
+    capi->Task_Type = state->TaskType;
+    capi->Exc_CancelledError = state->CancelledError;
+    capi->Exc_InvalidStateError = state->InvalidStateError;
+
+    /* Functions */
+    capi->Future_New = aiocapi_311_Future_New;
+    capi->Future_SetResult = aiocapi_311_Future_SetResult;
+    capi->Future_SetException = aiocapi_311_Future_SetException;
+    capi->Future_Cancel = aiocapi_311_Future_Cancel;
+    capi->Future_Done = aiocapi_311_Future_Done;
+    capi->Future_Cancelled = aiocapi_311_Future_Cancelled;
+    capi->Future_AddDoneCallback = aiocapi_311_Future_AddDoneCallback;
+    capi->Future_RemoveDoneCallback = aiocapi_311_Future_RemoveDoneCallback;
+    capi->Future_GetState = aiocapi_311_Future_GetState;
+    capi->Future_GetLoop = aiocapi_311_Future_GetLoop;
+    capi->Future_GetCallbacks = aiocapi_311_Future_GetCallbacks;
+    capi->Future_GetResult = aiocapi_311_Future_GetResult;
+    capi->Future_GetException = aiocapi_311_Future_GetException;
+    capi->Task_New = aiocapi_311_Task_New;
+    capi->Task_GetCoro = aiocapi_311_Task_GetCoro;
+    capi->Task_GetName = aiocapi_311_Task_GetName;
+    capi->Task_GetConext = aiocapi_311_Task_GetConext;
+    capi->Task_GetStack = aiocapi_311_Task_GetStack;
+    capi->Task_SetName = aiocapi_311_Task_SetName;
+    capi->Task_Cancel = aiocapi_311_Task_Cancel;
+    capi->Task_Cancelling = aiocapi_311_Task_Cancelling;
+    capi->Task_Uncancel = aiocapi_311_Task_Uncancel;
+    capi->Asyncio_IsFuture = aiocapi_311_Asyncio_IsFuture;
+    capi->Asyncio_IsCoroutine = aiocapi_311_Asyncio_IsCoroutine;
+
+
+    PyObject* ret =
+        PyCapsule_New(capi, AioCAPI_CAPSULE_NAME, _capsule_destructor);
+    if (ret == NULL) {
+        _capsule_free(capi);
+    }
+    return ret;
+}
+
+
 
 
 #ifdef __cplusplus

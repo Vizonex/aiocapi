@@ -22,7 +22,15 @@ typedef struct {
     PyObject* iscoroutine_typecache;
     PyObject* asyncio_iscoroutine_func; 
     PyObject* asyncio_task_get_stack_func;
+    
+    /* Python fallback for loop.call_soon hooks coming in a later update. */
+    PyObject* context_kwname;
+    PyObject* call_soon_name;
+
 } mod_state;
+
+// reference to the coming soon C module.
+static PyModuleDef aiocapi_module;
 
 static mod_state*
 get_mod_state(PyObject* mod)
@@ -31,6 +39,117 @@ get_mod_state(PyObject* mod)
     assert(state != NULL);
     return state;
 }
+
+
+// Rather than trying to hop around multiple C Files,
+// initalize the mod_state pointer here (less annoying that way)
+// Hypothetically imagine you wanted to add a new attribute
+// to the module state. Adding the struct field and adding the item
+// here helps save time and removes complexitiy from the other scripts.
+
+mod_state* mod_state_init(PyObject* module){
+    /* Temporary Python Module to import, grab attributes, done
+        rinse & repeat. */
+    PyObject* temp_module = NULL;
+    PyObject* temp = NULL;
+
+    mod_state* state = (mod_state*)PyModule_GetState(module);
+    // only time assert is innaproperate to use.
+    if (state == NULL){
+        return NULL;
+    }
+
+    state->context_kwname = Py_BuildValue("(s)", "context");
+    if (state->context_kwname == NULL){
+        return NULL;
+    }
+
+    state->call_soon_name = PyUnicode_InternFromString("call_soon");
+    if (state->call_soon_name == NULL){
+        return NULL;
+    }
+
+
+/* Some Macros originate from (_asynciomodule.c) provided for syncing
+ * data, objects and types. 
+ * Others have been edited with names that might make better sense
+ * such as setting an object to the module state, etc... */
+
+#define WITH_MOD(NAME) \
+    Py_CLEAR(temp_module); \
+    temp_module = PyImport_ImportModule(NAME); \
+    if (temp_module == NULL) { \
+        goto error; \
+    }
+
+#define GET_MOD_ATTR(VAR, NAME) \
+    VAR = PyObject_GetAttrString(temp_module, NAME); \
+    if (VAR == NULL) { \
+        goto error; \
+    }
+
+    
+#define SET_OBJECT(VAR, NAME) \
+    Py_INCREF(VAR); \
+    if (PyModule_AddObject(module, NAME, VAR) < 0){ \
+        Py_DECREF(VAR); \
+        goto error; \
+    }
+
+#define SET_TYPE(VAR, NAME) \
+    GET_MOD_ATTR(temp, NAME) \
+    SET_OBJECT(temp, NAME) \
+    state->VAR = (PyTypeObject*)temp;
+
+#define SET_MOD_ATTR(VAR, NAME) \
+    GET_MOD_ATTR(temp, NAME) \
+    SET_OBJECT(temp, NAME) \
+    state->VAR = temp;
+
+
+
+    state->iscoroutine_typecache = PySet_New(NULL);
+    if (state->iscoroutine_typecache == NULL) {
+        goto error;
+    }
+
+    /* We get from _asyncio directly instead of "asyncio" 
+     * this is a safety measure to ensure C Type objects are 
+     * being obtained. */
+
+    WITH_MOD("_asyncio")
+    SET_TYPE(FutureType, "Future")
+    SET_TYPE(TaskType, "Task")
+
+    /* asyncio.exceptions */
+    WITH_MOD("asyncio.exceptions")
+    SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
+    SET_MOD_ATTR(CancelledError, "CancelledError")
+
+    WITH_MOD("asyncio.base_tasks")
+    SET_MOD_ATTR(asyncio_task_get_stack_func, "_task_get_stack");
+
+
+    WITH_MOD("asyncio.coroutines")
+    SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine");
+
+   
+
+#undef WITH_MOD 
+#undef SET_OBJECT
+#undef SET_TYPE
+#undef GET_MOD_ATTR
+#undef SET_MOD_ATTR
+
+    return state;
+error:
+    /* Leave de-refing the module param to outside functions. */
+    Py_XDECREF(temp_module);
+    return NULL;
+}
+
+
+
 
 #define MOD_STATE_CAST(op) _Py_CAST(mod_state*, (op))
 /* Underscore is here to prevent overlapping with the real Future_Check etc... */

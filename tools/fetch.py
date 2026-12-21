@@ -80,8 +80,11 @@ STUBS_END = "/* AIOCAPI_GENERATED_STUBS_END */"
 # Rough signal that a body is still a stub
 TODO_MARKERS = (
     "TODO(aiocapi)",
-    "PyErr_SetString(PyExc_NotImplementedError",
-    "not implemented",
+)
+
+# MARK: NOTIMPLEMENTED UNTIL ({this_version}) passes the smell test.
+PASS_MARKERS = (
+    "MARK: NOTIMPLEMENTED UNTIL",
 )
 
 # ---------------------------------------------------------------------------
@@ -257,6 +260,8 @@ HEADER_TEMPLATE = Template(
 extern "C" {
 #endif
 
+/* get the capsule for later, it's a special tool that we save for later... */
+#include "../aiocapi.h"
 #include "state.h"
 #include "pythoncapi_compat.h"
 
@@ -313,20 +318,26 @@ future_ensure_alive(FutureObj *fut)
 }
 
 
-#define ENSURE_FUTURE_ALIVE(state, fut, FAIL)                         \
-    do {                                                              \
-        assert(_Future_Check(state, fut) || _Task_Check(state, fut)); \
-        if (future_ensure_alive((FutureObj*)fut)) {                   \
-            return FAIL;                                              \
-        }                                                             \
+#define ENSURE_FUTURE_ALIVE(state, fut, FAIL)                         \\
+    do {                                                              \\
+        assert(_Future_Check(state, fut) || _Task_Check(state, fut)); \\
+        if (future_ensure_alive((FutureObj*)fut)) {                   \\
+            return FAIL;                                              \\
+        }                                                             \\
     } while(0);
 
 
 /***************************************************************************
- * Capsule function implementations
+ * Capsule function implementations                                        *
  ***************************************************************************/
 
 {{stubs}}
+
+/***************************************************************************
+ * Capsule Setup implementation                                            *
+ ***************************************************************************/
+
+// setup capsule here when finished.
 
 #ifdef __cplusplus
 }
@@ -368,13 +379,25 @@ def slot_implemented_in_text(text: str, slot: CapsuleSlot, version: int) -> bool
     impl = slot.impl_name(version)
     if impl not in text:
         return False
-    # Find a window after the impl name and see if TODO markers remain.
+    # NOTE: AI had it at 800, set it to 200 because
+    # if the default comments were deleted it means
+    # it's been fully implemented. Comments should be
+    # left untouched if somehting is left partially 
+    # or unimplemented at all...
     idx = text.find(impl)
-    window = text[idx : idx + 800]
+    window = text[idx : idx + 200]
     lower = window.lower()
+
+    # pass if function isn't implemented until a later verison
+    # of python.
+    for marker in PASS_MARKERS:
+        if marker.lower() in lower:
+            return True
+    
     for marker in TODO_MARKERS:
         if marker.lower() in lower:
             return False
+
     # Heuristic: must contain a return that isn't only the stub path —
     # if NotImplementedError is gone, treat as implemented.
     return "NotImplementedError" not in window
@@ -423,6 +446,67 @@ def download_version(version: int) -> None:
     rich.print(
         "[dim]TIP[/] safe to commit refs/ — helps when adding new Python versions"
     )
+
+
+CAPSULE_HEADER_TEMPLATE = Template(
+"""
+/* Copy and Pate the following code into src/aiocapi/future_3{{version}}.h*/
+static void
+_capsule_free(AioCAPI* capi)
+{
+    PyMem_Free(capi);
+}
+
+static void
+_capsule_destructor(PyObject* o)
+{
+    AioCAPI* capi =
+        (AioCAPI*)PyCapsule_GetPointer(o, AioCAPI_CAPSULE_NAME);
+    _capsule_free(capi);
+}
+
+static PyObject*
+new_capsule(mod_state* state) 
+{
+    AioCAPI* capi = (AioCAPI*)PyMem_Malloc(sizeof(AioCAPI));
+    if (capi == NULL){
+        PyErr_NoMemory();
+        return NULL;
+    }
+
+    capi->state = ((void*)state);
+    capi->version = AioCAPI_VERSION;
+
+    /* Types & Exceptions */
+    capi->Future_Type = state->FutureType;
+    capi->Task_Type = state->TaskType;
+    capi->Exc_CancelledError = state->CancelledError;
+    capi->Exc_InvalidStateError = state->InvalidStateError;
+
+    /* Functions */
+{{setup_code}}
+
+    PyObject* ret =
+        PyCapsule_New(capi, AioCAPI_CAPSULE_NAME, _capsule_destructor);
+    if (ret == NULL) {
+        _capsule_free(capi);
+    }
+    return ret;
+}
+"""
+)
+
+def render_capsule_header_code(
+    version: int, 
+    slots: list[CapsuleSlot]
+) -> str:
+    """Generates a Capsule implementation to be added into the header file"""
+    lines = []
+    for slot in slots:
+        lines.append(f"    capi->{slot.name} = {slot.impl_name(version)};\n")
+
+    return CAPSULE_HEADER_TEMPLATE.substitute(setup_code="".join(lines), version=version)
+
 
 # ---------------------------------------------------------------------------
 # CLI
@@ -495,6 +579,27 @@ def scaffold(
     rich.print(f"[green][+][/] updated stubs in {path.relative_to(AIOCAPI_PATH)}")
     rich.print(f"[dim]{len(slots)} slots from aiocapi.h[/]")
 
+
+@app.command("gen-capsule")
+def gen_capsule_code(
+    version: str,
+    write: bool = Option(
+        False,
+        "--write",
+        help="Also write tools/capi_implemented_code_3XX.inc",
+    ),
+) -> None:
+    """Preview of AioCAPI function-pointer table for this version."""
+    version_minor = parse_version(version)
+    slots = load_capsule_slots()
+    table = render_capsule_header_code(version_minor, slots)
+    rich.print(table)
+    if write:
+        out = Path(__file__).parent / f"capi_implemented_code_3{version_minor}.inc"
+        out.write_text(table, encoding="utf-8")
+        rich.print(f"[green][+][/] wrote {out.relative_to(AIOCAPI_PATH)}")
+
+
 @app.command("gen-table")
 def gen_table(
     version: str,
@@ -504,7 +609,7 @@ def gen_table(
         help="Also write tools/capi_table_3XX.inc",
     ),
 ) -> None:
-    """Print AioCAPI function-pointer table for this version."""
+    """Preview of AioCAPI function-pointer table for this version."""
     version_minor = parse_version(version)
     slots = load_capsule_slots()
     table = render_capi_table(slots, version_minor)
@@ -560,7 +665,9 @@ def status(version: str = Argument(None, help="e.g. 3.12 — omit for all header
         else:
             rich.print(f"  [yellow]![/] no refs/asyncio_3{ver}.c — run download")
 
-        rich.print(f"  [bold]{done}/{len(slots)}[/] function slots look implemented\n")
+        percentage = (done / len(slots)) * 100
+        rich.print(f"  [bold]{done}/{len(slots)}[/] function slots look implemented [bold green]{percentage:0.2f}%[/]\n")
+
 
 
 @app.command("list-slots")
