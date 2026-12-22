@@ -10,13 +10,16 @@ requires-python = ">=3.9"
 dependencies = []
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=61", "cython"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.dynamic]
 version = {attr = "aiocapi.__version__"}
 
 [dependency-groups]
+ci = [
+    "cibuildwheel>=2.23.4",
+]
 dev = [
     "cython>=3.3.2",
     "tempita>=0.6.0",
