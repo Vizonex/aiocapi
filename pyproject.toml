@@ -20,12 +20,7 @@ version = {attr = "aiocapi.__version__"}
 ci = [
     "cibuildwheel>=2.23.4",
 ]
-dev = [
-    "cython>=3.3.2",
-    "tempita>=0.6.0",
-    "typer>=0.23.2",
-    "urllib3>=2.6.3",
-]
+
 
 [project.urls]
     repository = "https://github.com/Vizonex/aiocapi.git"
@@ -33,6 +28,12 @@ dev = [
 [project.optional-dependencies]
 test = [
     "pytest>=8.4.2",
+]
+dev = [
+    "cython>=3.3.2",
+    "tempita>=0.6.0",
+    "typer>=0.23.2",
+    "urllib3>=2.6.3",
 ]
 
 
