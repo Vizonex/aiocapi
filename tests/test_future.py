@@ -1,0 +1,67 @@
+import unittest
+from asyncio import new_event_loop
+
+from test.test_asyncio.test_futures import (
+    BaseFutureDoneCallbackTests,
+    BaseFutureTests,
+)
+
+from aiocapi._testcythonapi import (
+    CythonFuture,
+    HybridFuture,
+    ModifiedCythonFuture,
+    default_future_factory,
+)
+from aiocapi import Future
+
+# if you didn't see _testcythonapi's code
+# the classes are as follows.
+# CythonFuture -> test Future CAPI in cython
+# HybridFuture -> cpdef functions on everything possible with CAPI-backed code.
+# ModifiedFuture -> subclass of C asyncio.Future with a Py_ssize_t exension value.
+
+class FutureTests(BaseFutureTests):
+    def new_test_loop(self):
+        return new_event_loop()
+
+class DoneCallbackTests(BaseFutureDoneCallbackTests):
+    def new_test_loop(self):
+        return new_event_loop()
+
+    def _new_future(self):
+        return self.cls(loop=self.loop)
+
+class TestFutureNew(FutureTests, unittest.TestCase):
+    cls = Future
+    def _new_future(self,  *args, **kwargs):
+        return default_future_factory(*args, **kwargs)
+
+
+class TestCythonFuture(FutureTests, unittest.TestCase):
+    cls = CythonFuture
+
+class TestHybridFuture(FutureTests, unittest.TestCase):
+    cls = HybridFuture
+
+class TestCExtFuture(FutureTests, unittest.TestCase):
+    cls = ModifiedCythonFuture
+
+    def test_C_extension_modified_attributes(self):
+        async def run():
+            fut = self._new_future()
+            fut.set_value(10)
+            fut.set_result(20)
+            result = await fut
+            assert result == 20
+            assert fut.get_value() == 10
+        self.loop.run_until_complete(run())
+
+class TestCythonFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
+    cls = CythonFuture
+
+class TestHybridFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
+    cls = HybridFuture
+
+class TestCExtFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
+    cls = ModifiedCythonFuture
+

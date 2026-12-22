@@ -1,3 +1,26 @@
+from cpython.datetime cimport date_new
+cdef extern from "aiocapi.h":
+    """
+static AioCAPI* Pyx_AioAPI = NULL;
+
+int import_aiocapi(){
+    Pyx_AioAPI = Aio_GetCAPI();
+    if (Pyx_AioAPI == NULL){
+        return -1;
+    }
+    return 0;
+}
+    """
+    # global capsule simillar to PyDateTimeAPI 
+    # naming as Pyx_AioAPI because it's Cython
+    # an advantage is that it doesn't underscore
+    # the naming so that Cython doesn't break during
+    # compilation. 
+    AioCAPI* AioAPI "Pyx_AioAPI"
+    AioCAPI* Aio_GetCAPI() except NULL
+    int import_aiocapi() except -1
+
+
 
 cdef extern from "aiocapi.h":
     """
@@ -5,7 +28,7 @@ cdef extern from "aiocapi.h":
 static PyObject* 
 Pyx__Aio_Future_GetResult(AioCAPI* capi, PyObject* self){
     PyObject* result = NULL;
-    if (Aio_Future_GetResult(AioAPI, self, &result) < 0){
+    if (Aio_Future_GetResult(Pyx_AioAPI, self, &result) < 0){
         return NULL;
     }
     return result;
@@ -14,7 +37,7 @@ Pyx__Aio_Future_GetResult(AioCAPI* capi, PyObject* self){
 static PyObject* 
 Pyx__Aio_Future_GetException(AioCAPI* capi, PyObject* self){
     PyObject* exc = NULL;
-    int result = Aio_Future_GetException(AioAPI, self, &exc);
+    int result = Aio_Future_GetException(Pyx_AioAPI, self, &exc);
     if (result == -1){
         return NULL;
     }
@@ -80,24 +103,6 @@ Pyx__Aio_Future_GetException(AioCAPI* capi, PyObject* self){
     object Aio_InvalidStateError(AioCAPI* capi)
 
 
-cdef extern from "aiocapi.h":
-    """
-static AioCAPI* Pyx_AioAPI = NULL;
-    """
-    # global capsule simillar to PyDateTimeAPI 
-    # naming as Pyx_AioAPI because it's Cython
-    # an advantage is that it doesn't underscore
-    # the naming so that Cython doesn't break during
-    # compilation. 
-    AioCAPI* AioAPI "Pyx_AioAPI"
-    AioCAPI* AioCAPI_GetCAPI() except NULL
-
-
-cdef inline int import_aiocapi() except -1:
-    """imports unoffical asyncio c-api."""
-    AioAPI = AioCAPI_GetCAPI()
-    return 0
-
 
 cdef inline object Future_New(object loop):
     return Aio_Future_New(AioAPI, loop)
@@ -108,16 +113,15 @@ cdef inline int Future_SetResult(object self, object result) except -1:
 cdef inline int Future_SetException(object self, object exc) except -1:
     return Aio_Future_SetException(AioAPI, self, exc)
 
-
 cdef inline int Future_Cancel(object self, object msg) except -1:
     return Aio_Future_Cancel(AioAPI, self, msg)
 
 
 # Omits the message parameter (Can be faster than Aio_Future_Cancel)
 cdef inline int Future_CancelNoMessage(object self) except -1:
-    return Future_CancelNoMessage(AioAPI, self)
+    return Aio_Future_CancelNoMessage(AioAPI, self)
 
-cdef inline int Aio_Future_Done(object self):
+cdef inline int Future_Done(object self):
     return Aio_Future_Done(AioAPI, self)
 
 cdef inline int Future_Cancelled(object self):
@@ -128,14 +132,14 @@ cdef inline int Future_AddDoneCallback(object self, object fn, object context):
 
 
 cdef inline int Future_AddDoneCallbackNoContext(object self, object fn):
-    return Aio_Future_AddDoneCallback(AioAPI, self, fn, NULL)
+    return Aio_Future_AddDoneCallback(AioAPI, self, fn, None)
 
 
 cdef inline Py_ssize_t Future_RemoveDoneCallback(object self, object fn):
-    return Aio_Future_RemoveDoneCallback(AioAPI, self, fn, NULL)
+    return Aio_Future_RemoveDoneCallback(AioAPI, self, fn)
 
 
-cdef inline FutureState Aio_Future_GetState(object self) except FUT_ERROR:
+cdef inline FutureState Future_GetState(object self) except FUT_ERROR:
     return Aio_Future_GetState(AioAPI, self)
 
 
@@ -146,11 +150,11 @@ cdef inline object Future_GetLoop(object self):
 cdef inline object Future_GetCallbacks(object self):
     return Aio_Future_GetCallbacks(AioAPI, self)
 
-cdef inline object Future_GetResult(object self, object result):
-    return Pyx__Aio_Future_GetResult(AioAPI, self, result)
+cdef inline object Future_GetResult(object self):
+    return Pyx__Aio_Future_GetResult(AioAPI, self)
 
-cdef inline object Future_GetException(object self, object exception):
-    return Pyx__Aio_Future_GetException(AioAPI, self, exception)
+cdef inline object Future_GetException(object self):
+    return Pyx__Aio_Future_GetException(AioAPI, self)
 
 
 cdef inline object Task_New(
@@ -183,11 +187,12 @@ cdef inline int Task_SetName(object self, object name) except -1:
 cdef inline int Task_Cancel(object self, object msg) except -1:
     return Aio_Task_Cancel(AioAPI, self, msg)
 
+
 cdef inline int Task_Cancelling(object self) except -1:
     return Aio_Task_Cancelling(AioAPI, self)
 
-cdef inline int Task_Uncancel(object self, object msg) except -1:
-    return Aio_Task_Uncancel(AioAPI, self, msg)
+cdef inline int Task_Uncancel(object self) except -1:
+    return Aio_Task_Uncancel(AioAPI, self)
 
 cdef inline int IsFuture(object obj) except -1:
     return Aio_IsFuture(AioAPI, obj)
@@ -218,15 +223,15 @@ cdef inline object Get_InvalidStateError():
 
 
 # enable cdef subclassing of asyncio types as an additional speedboost.
-cdef extern from "aiocapi_cython_types.h":
-    ctypedef struct FutureObj:
+cdef extern from "aiocapi_types.h":
+    ctypedef struct PyFutureObject:
         pass
 
-    ctypedef struct TaskObj:
+    ctypedef struct PyTaskObject:
         pass
 
-    ctypedef extern class aiocapi.Future [object FutureObj]: # type: ignore
+    ctypedef extern class _asyncio.Future [object PyFutureObject]: # type: ignore
         pass # type: ignore
 
-    ctypedef extern class aiocapi.Task [object TaskObj]: # type: ignore 
+    ctypedef extern class _asyncio.Task [object PyTaskObject]: # type: ignore 
         pass  # type: ignore

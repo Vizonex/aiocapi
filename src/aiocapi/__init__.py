@@ -4,7 +4,6 @@ from ._aiocapi import (
     InvalidStateError,
     Task,
     iscoroutine,
-    isfuture,
 )
 
 __version__ = "0.1.0"
@@ -13,6 +12,6 @@ __all__ = (
     "Future",
     "InvalidStateError",
     "Task",
-    "iscoroutine", 
-    "isfuture"
+    "iscoroutine",
+    "isfuture",
 )

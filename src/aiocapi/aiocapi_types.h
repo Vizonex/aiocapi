@@ -1,18 +1,26 @@
-#ifndef __AIOCAPI_CYTHON_TYPES_H__
-#define __AIOCAPI_CYTHON_TYPES_H__
+#ifndef __AIOCAPI_TYPES_H__
+#define __AIOCAPI_TYPES_H__
 
 /* Cython Needs the Types for maximizing performance which
 can enable faster C Extension classes. It should be noted
 that this has already been battle-tested and proven to 
 work inside of winloop and There is no need to rid of this
 file until Cython wants to make it's own solution to 
-cdef class MyFuture(Future) for me :) 
+cdef class MyFuture(Future)
+
+This can also be utilized with C as an extended bonus, types
+have public modernized naming with the Py Prefix and Object 
+suffix. However, use the attributes at your own risk
+and only use the attributes when you 100% know what you are doing
+your better off using the aiocapi functions when you don't know
+what your doing.
+
+Best Rules to follow 
+- when in doubt use the functions instead of the attributes.
 
 IF winloop has hit EOL with files removed, I've permalinked it. 
 SEE: https://github.com/Vizonex/Winloop/blob/007ab4291e8a3f9f6fbdb4d67e495fb2415e40dd/winloop/includes/asyncio_types.h#L1
 
-The file has renamed the macros to CYTHON_ASYNCIO to be more approperate
-to it's actual usage.
 */
 
 
@@ -24,15 +32,15 @@ extern "C" {
 
 #include <Python.h>
 
-#define CYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
-#define CYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
+#define AIOCAPI_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
+#define AIOCAPI_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
 
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 9)
-    #define CYTHON_ASYNCIO_39
+    #define AIOCAPI_ASYNCIO_39
 #endif
 
-#ifdef CYTHON_ASYNCIO_39
+#ifdef AIOCAPI_ASYNCIO_39
 
 /* enums */
 typedef enum fut_state {
@@ -42,7 +50,7 @@ typedef enum fut_state {
 } fut_state;
 
 /* structs */
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -57,9 +65,9 @@ typedef struct FutureObj {
     PyObject* dict;
     PyObject* fut_weakreflist;
     _PyErr_StackItem fut_cancelled_exc_state;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject* task_loop;
     PyObject* task_callback0;
@@ -80,15 +88,15 @@ typedef struct TaskObj {
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.9 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
-    #define CYTHON_ASYNCIO_310
+    #define AIOCAPI_ASYNCIO_310
 #endif
 
-#ifdef CYTHON_ASYNCIO_310
+#ifdef AIOCAPI_ASYNCIO_310
 
 /* enums */
 typedef enum fut_state {
@@ -98,7 +106,7 @@ typedef enum fut_state {
 } fut_state;
 
 /* structs */
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -114,9 +122,9 @@ typedef struct FutureObj {
     PyObject* dict;
     PyObject* fut_weakreflist;
     _PyErr_StackItem fut_cancelled_exc_state;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject* task_loop;
     PyObject* task_callback0;
@@ -138,15 +146,15 @@ typedef struct TaskObj {
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.10 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 11)
-    #define CYTHON_ASYNCIO_311
+    #define AIOCAPI_ASYNCIO_311
 #endif
 
-#ifdef CYTHON_ASYNCIO_311
+#ifdef AIOCAPI_ASYNCIO_311
 
 /* enums */
 typedef enum fut_state {
@@ -156,7 +164,7 @@ typedef enum fut_state {
 } fut_state;
 
 /* structs */
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -173,9 +181,9 @@ typedef struct FutureObj {
     PyObject* dict;
     PyObject* fut_weakreflist;
     PyObject* fut_cancelled_exc;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject* task_loop;
     PyObject* task_callback0;
@@ -199,15 +207,15 @@ typedef struct TaskObj {
     int task_must_cancel;
     int task_log_destroy_pending;
     int task_num_cancels_requested;
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.11 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 12)
-    #define CYTHON_ASYNCIO_312
+    #define AIOCAPI_ASYNCIO_312
 #endif
 
-#ifdef CYTHON_ASYNCIO_312
+#ifdef AIOCAPI_ASYNCIO_312
 
 /* enums */
 typedef enum fut_state {
@@ -217,7 +225,7 @@ typedef enum fut_state {
 } fut_state;
 
 /* structs */
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -234,7 +242,7 @@ typedef struct FutureObj {
     PyObject* dict;
     PyObject* fut_weakreflist;
     PyObject* fut_cancelled_exc;
-} FutureObj;
+} PyFutureObject;
 
 typedef struct {
     PyObject_HEAD
@@ -260,15 +268,15 @@ typedef struct {
     int task_must_cancel;
     int task_log_destroy_pending;
     int task_num_cancels_requested;
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.12 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 13)
-    #define CYTHON_ASYNCIO_313
+    #define AIOCAPI_ASYNCIO_313
 #endif
 
-#ifdef CYTHON_ASYNCIO_313
+#ifdef AIOCAPI_ASYNCIO_313
 
 /* enums */
 typedef enum fut_state {
@@ -278,7 +286,7 @@ typedef enum fut_state {
 } fut_state;
 
 /* structs */
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -293,9 +301,9 @@ typedef struct FutureObj {
     fut_state fut_state;
     unsigned fut_log_tb: 1;
     unsigned fut_blocking: 1;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject *task_loop;
     PyObject *task_callback0;
@@ -317,15 +325,15 @@ typedef struct TaskObj {
     PyObject *task_coro;
     PyObject *task_name;
     PyObject *task_context;
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.13 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 14)
-    #define CYTHON_ASYNCIO_314
+    #define AIOCAPI_ASYNCIO_314
 #endif
 
-#ifdef CYTHON_ASYNCIO_314
+#ifdef AIOCAPI_ASYNCIO_314
 
 #include <stdint.h>
 
@@ -343,7 +351,7 @@ struct llist_node {
     struct llist_node *prev;
 };
 
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -361,9 +369,9 @@ typedef struct FutureObj {
     char fut_awaited_by_is_set;
     unsigned fut_log_tb: 1;
     unsigned fut_blocking: 1;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject *task_loop;
     PyObject *task_callback0;
@@ -389,15 +397,15 @@ typedef struct TaskObj {
 #ifdef Py_GIL_DISABLED
     uint64_t task_tstate_id;
 #endif
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.14 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 15)
-    #define CYTHON_ASYNCIO_315
+    #define AIOCAPI_ASYNCIO_315
 #endif
 
-#ifdef CYTHON_ASYNCIO_315
+#ifdef AIOCAPI_ASYNCIO_315
 
 #include <stdint.h>
 
@@ -414,7 +422,7 @@ struct llist_node {
     struct llist_node *prev;
 };
 
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -432,9 +440,9 @@ typedef struct FutureObj {
     char fut_awaited_by_is_set;
     unsigned fut_log_tb: 1;
     unsigned fut_blocking: 1;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject *task_loop;
     PyObject *task_callback0;
@@ -463,15 +471,15 @@ typedef struct TaskObj {
 #ifdef Py_GIL_DISABLED
     uint64_t task_tstate_id;
 #endif
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.15 */
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 16)
-    #define CYTHON_ASYNCIO_316
+    #define AIOCAPI_ASYNCIO_316
 #endif
 
-#ifdef CYTHON_ASYNCIO_316
+#ifdef AIOCAPI_ASYNCIO_316
 
 #include <stdint.h>
 
@@ -488,7 +496,7 @@ struct llist_node {
     struct llist_node *prev;
 };
 
-typedef struct FutureObj {
+typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
@@ -506,9 +514,9 @@ typedef struct FutureObj {
     char fut_awaited_by_is_set;
     unsigned fut_log_tb: 1;
     unsigned fut_blocking: 1;
-} FutureObj;
+} PyFutureObject;
 
-typedef struct TaskObj {
+typedef struct PyTaskObject {
     PyObject_HEAD
     PyObject *task_loop;
     PyObject *task_callback0;
@@ -538,20 +546,20 @@ typedef struct TaskObj {
     // unique id of the thread state where the task was registered
     uint64_t task_tstate_id;
 #endif
-} TaskObj;
+} PyTaskObject;
 
 #endif /* 3.16 */
 
 
-#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < CYTHON_ASYNCIO_MINIMAL_SUPPORTED_VERSION)
+#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < AIOCAPI_ASYNCIO_MINIMAL_SUPPORTED_VERSION)
     #error "your version of python is not supported please upgrade to 3.9 or higher"
 #endif
 
-#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > CYTHON_ASYNCIO_NEWEST_SUPPORTED_VERSION)
+#if(PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > AIOCAPI_ASYNCIO_NEWEST_SUPPORTED_VERSION)
     #error "your version of python is not supported at the moment please throw an issue"
 #endif
 
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
-#endif // __AIOCAPI_CYTHON_TYPES_H__
+#endif // __AIOCAPI_TYPES_H__

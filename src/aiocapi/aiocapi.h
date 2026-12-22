@@ -124,7 +124,7 @@ _AioCAPI_CheckAPIVersion(AioCAPI* capi)
 }
 
 static inline AioCAPI*
-AioCAPI_GetCAPI(void)
+Aio_GetCAPI(void)
 {
     AioCAPI* capi =
         (AioCAPI*)PyCapsule_Import(AioCAPI_CAPSULE_NAME, 0);
@@ -146,7 +146,7 @@ Aio_Future_New(AioCAPI* capi, PyObject* loop){
 
 static int 
 Aio_Future_SetResult(AioCAPI* capi, PyObject* self, PyObject* result){
-    return capi->Future_GetResult(capi->state, self, result);
+    return capi->Future_SetResult(capi->state, self, result);
 }
 
 static int 
@@ -187,7 +187,7 @@ Aio_Future_AddDoneCallbackNoContext(AioCAPI* capi, PyObject* self, PyObject* fn)
 
 static Py_ssize_t 
 Aio_Future_RemoveDoneCallback(AioCAPI* capi, PyObject* self, PyObject* fn){
-    return capi->Future_RemoveDoneCallback(capi->state, self, fn, NULL);
+    return capi->Future_RemoveDoneCallback(capi->state, self, fn);
 }
 
 static FutureState 

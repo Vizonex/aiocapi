@@ -97,12 +97,15 @@ extensions = [
     #     ["src/aiocapi/_testcapi.c"],
     # ),
     # It's being worked on still...
-    # Extension(
-    #         "aiocapi._testcythonapi",
-    #         ["src/aiocapi/_testcythonapi.pyx"],
-    #     ),
-    # READY!!!!
-    Extension("aiocapi._aiocapi", ["src/aiocapi/_aiocapi.c"]),
+    Extension(
+        "aiocapi._testcythonapi",
+        ["src/aiocapi/_testcythonapi.pyx"],
+    ),
+    Extension(
+        "aiocapi._aiocapi",
+        ["src/aiocapi/_aiocapi.c"],
+        include_dirs=["src/aiocapi", "src/aiocapi/lib"],
+    ),
 ]
 
 if __name__ == "__main__":

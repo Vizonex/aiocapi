@@ -19,5 +19,11 @@ wheels/
 *.pyd
 *.so
 
+# Compiled cython sources
+src/aiocapi/_testcythonapi.c
+src/aiocapi/_testcythonapi.html
+
+
+
 # NOTE: refs is not a gitignorable thing it is a shortcut
 # to reference materials required to moving code around.

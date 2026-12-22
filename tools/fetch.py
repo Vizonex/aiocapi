@@ -16,25 +16,24 @@ Commands:
 # Diclosure: AI attepted to write a better version of the script that was
 # previously written by me. AI said my current script may not be good enough
 # so I suggested trying to make the funcitons co-exist to make my job a bit less
-# of a mess and a pain since I knew before starting this project that this would 
+# of a mess and a pain since I knew before starting this project that this would
 # be an overwhelming leanring curve. This was the result.
 # I went it and tweaked a few things. It also wanted me to seperate out
-# each C-API into a header file for each (I would assume it probably) has 
-# a purpose. 
+# each C-API into a header file for each (I would assume it probably) has
+# a purpose.
 
 # My personal touches were
 
-# - casting object like _Future_CAST for helping make the code 
+# - casting object like _Future_CAST for helping make the code
 #   less messy as well as easier to maintain. Casting objects
 #   can be the most confusing chore of them all if not done right.
 #
 # - cleaning & linting the script with ruff
 #
-# - enums like fut_state added to each version unless it's not used 
+# - enums like fut_state added to each version unless it's not used
 #   (example: 3.9 just delete it if this is you).
 #
 # - Borrowed asyncio function implementations are also my own additions.
-
 
 from __future__ import annotations
 
@@ -57,12 +56,8 @@ DEFAULT_USER_AGENT = (
     "Chrome/143.0.0.0 Safari/537.36"
 )
 
-CPYTHON_ASYNCIO_C_MODULE = (
-    "https://raw.githubusercontent.com/python/cpython/refs/heads/3.{}/Modules/_asynciomodule.c"
-)
-COMPAT_SCRIPT = (
-    "https://raw.githubusercontent.com/python/pythoncapi-compat/refs/heads/main/pythoncapi_compat.h"
-)
+CPYTHON_ASYNCIO_C_MODULE = "https://raw.githubusercontent.com/python/cpython/refs/heads/3.{}/Modules/_asynciomodule.c"
+COMPAT_SCRIPT = "https://raw.githubusercontent.com/python/pythoncapi-compat/refs/heads/main/pythoncapi_compat.h"
 
 VERSION_RE = re.compile(r"3\.([0-9]+)")
 
@@ -78,18 +73,15 @@ STUBS_BEGIN = "/* AIOCAPI_GENERATED_STUBS_BEGIN */"
 STUBS_END = "/* AIOCAPI_GENERATED_STUBS_END */"
 
 # Rough signal that a body is still a stub
-TODO_MARKERS = (
-    "TODO(aiocapi)",
-)
+TODO_MARKERS = ("TODO(aiocapi)",)
 
 # MARK: NOTIMPLEMENTED UNTIL ({this_version}) passes the smell test.
-PASS_MARKERS = (
-    "MARK: NOTIMPLEMENTED UNTIL",
-)
+PASS_MARKERS = ("MARK: NOTIMPLEMENTED UNTIL",)
 
 # ---------------------------------------------------------------------------
 # Capsule parsing (aiocapi.h is source of truth)
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class CapsuleSlot:
@@ -107,6 +99,7 @@ class CapsuleSlot:
         # aiocapi_311_Future_SetResult
         return f"aiocapi_3{version}_{self.name}"
 
+
 # Matches:  int (*Future_SetResult)(PyObject* self, PyObject* result);
 # and multi-line Task_New(...) forms.
 _SLOT_RE = re.compile(
@@ -117,6 +110,7 @@ _SLOT_RE = re.compile(
     """,
     re.VERBOSE | re.DOTALL,
 )
+
 
 def parse_capsule_slots(header_text: str) -> list[CapsuleSlot]:
     """Extract function-pointer slots from struct _aio_capi."""
@@ -141,6 +135,7 @@ def parse_capsule_slots(header_text: str) -> list[CapsuleSlot]:
         slots.append(CapsuleSlot(name=name, return_type=ret, params=params))
     return slots
 
+
 def load_capsule_slots() -> list[CapsuleSlot]:
     if not AIOCAPI_H.is_file():
         rich.print(f"[red][-][/] missing capsule header: {AIOCAPI_H}")
@@ -151,6 +146,7 @@ def load_capsule_slots() -> list[CapsuleSlot]:
         raise Exit(1)
     return slots
 
+
 def parse_version(version: str) -> int:
     match = VERSION_RE.match(version)
     if not match:
@@ -158,12 +154,15 @@ def parse_version(version: str) -> int:
         raise Exit(1)
     return int(match.group(1))
 
+
 def future_header_path(version: int) -> Path:
     return LIB_PATH / f"future_3{version}.h"
+
 
 # ---------------------------------------------------------------------------
 # Stub / table generation
 # ---------------------------------------------------------------------------
+
 
 def default_return_expr(return_type: str) -> str:
     rt = return_type.replace(" ", "")
@@ -172,6 +171,7 @@ def default_return_expr(return_type: str) -> str:
     if "*" in rt:
         return "NULL"
     return "0"
+
 
 def render_stub_function(slot: CapsuleSlot, version: int) -> str:
     """One hand-fillable stub. Generator owns the signature; human owns the body."""
@@ -196,6 +196,7 @@ static {slot.return_type}
 }}
 """
 
+
 def render_stubs_block(slots: list[CapsuleSlot], version: int) -> str:
     parts = [
         STUBS_BEGIN,
@@ -208,6 +209,7 @@ def render_stubs_block(slots: list[CapsuleSlot], version: int) -> str:
         parts.append(render_stub_function(slot, version))
     parts.append(STUBS_END)
     return "\n".join(parts)
+
 
 def render_capi_table(slots: list[CapsuleSlot], version: int) -> str:
     """C snippet: fill function pointers for this version."""
@@ -227,6 +229,7 @@ def render_capi_table(slots: list[CapsuleSlot], version: int) -> str:
     lines.append("};")
     lines.append("")
     return "\n".join(lines)
+
 
 HEADER_TEMPLATE = Template(
     """\
@@ -349,9 +352,11 @@ future_ensure_alive(FutureObj *fut)
 """
 )
 
+
 def build_new_header(version: int, slots: list[CapsuleSlot]) -> str:
     stubs = render_stubs_block(slots, version)
     return HEADER_TEMPLATE.substitute(version=str(version), stubs=stubs)
+
 
 def replace_or_append_stubs(existing: str, stubs_block: str) -> str:
     """Update only the generated region so hand-written bodies can be preserved
@@ -375,6 +380,7 @@ def replace_or_append_stubs(existing: str, stubs_block: str) -> str:
     # Append before final #endif of the file
     return existing.rstrip() + "\n\n" + stubs_block + "\n"
 
+
 def slot_implemented_in_text(text: str, slot: CapsuleSlot, version: int) -> bool:
     impl = slot.impl_name(version)
     if impl not in text:
@@ -382,7 +388,7 @@ def slot_implemented_in_text(text: str, slot: CapsuleSlot, version: int) -> bool
     # NOTE: AI had it at 800, set it to 200 because
     # if the default comments were deleted it means
     # it's been fully implemented. Comments should be
-    # left untouched if somehting is left partially 
+    # left untouched if somehting is left partially
     # or unimplemented at all...
     idx = text.find(impl)
     window = text[idx : idx + 200]
@@ -393,7 +399,7 @@ def slot_implemented_in_text(text: str, slot: CapsuleSlot, version: int) -> bool
     for marker in PASS_MARKERS:
         if marker.lower() in lower:
             return True
-    
+
     for marker in TODO_MARKERS:
         if marker.lower() in lower:
             return False
@@ -402,15 +408,21 @@ def slot_implemented_in_text(text: str, slot: CapsuleSlot, version: int) -> bool
     # if NotImplementedError is gone, treat as implemented.
     return "NotImplementedError" not in window
 
+
 # ---------------------------------------------------------------------------
 # Existing download helpers (kept, slightly cleaned)
 # ---------------------------------------------------------------------------
 
-def create_header_if_needed(version: int, slots: list[CapsuleSlot] | None = None) -> None:
+
+def create_header_if_needed(
+    version: int, slots: list[CapsuleSlot] | None = None
+) -> None:
     rich.print("[...] Checking for existing header files")
     future_h = future_header_path(version)
     if future_h.exists():
-        rich.print(f"[green][+][/] {future_h.relative_to(AIOCAPI_PATH)} exists — skipping create")
+        rich.print(
+            f"[green][+][/] {future_h.relative_to(AIOCAPI_PATH)} exists — skipping create"
+        )
         rich.print("[dim]TIP[/] run: python tools/fetch.py scaffold 3.%d" % version)  # noqa: UP031
         return
 
@@ -423,11 +435,14 @@ def create_header_if_needed(version: int, slots: list[CapsuleSlot] | None = None
     rich.print("[green][+][/] wrote scaffold with capsule stubs")
     rich.print("[dim]TIP[/] next: copy struct layouts from refs/, then implement stubs")
 
+
 def download_version(version: int) -> None:
     """Download _asynciomodule.c into refs/asyncio_3{version}.c"""
     REFS_PATH.mkdir(parents=True, exist_ok=True)
     out = REFS_PATH / f"asyncio_3{version}.c"
-    url_note = f"https://github.com/python/cpython/blob/3.{version}/Modules/_asynciomodule.c"
+    url_note = (
+        f"https://github.com/python/cpython/blob/3.{version}/Modules/_asynciomodule.c"
+    )
     rich.print(f"[...] Downloading 3.{version} _asynciomodule.c")
 
     data = urllib3.request(
@@ -449,7 +464,7 @@ def download_version(version: int) -> None:
 
 
 CAPSULE_HEADER_TEMPLATE = Template(
-"""
+    """
 /* Copy and Pate the following code into src/aiocapi/future_3{{version}}.h*/
 static void
 _capsule_free(AioCAPI* capi)
@@ -496,21 +511,22 @@ new_capsule(mod_state* state)
 """
 )
 
-def render_capsule_header_code(
-    version: int, 
-    slots: list[CapsuleSlot]
-) -> str:
+
+def render_capsule_header_code(version: int, slots: list[CapsuleSlot]) -> str:
     """Generates a Capsule implementation to be added into the header file"""
     lines = []
     for slot in slots:
         lines.append(f"    capi->{slot.name} = {slot.impl_name(version)};\n")
 
-    return CAPSULE_HEADER_TEMPLATE.substitute(setup_code="".join(lines), version=version)
+    return CAPSULE_HEADER_TEMPLATE.substitute(
+        setup_code="".join(lines), version=version
+    )
 
 
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+
 
 @app.command("update-capi")
 def update_capi() -> None:
@@ -523,6 +539,7 @@ def update_capi() -> None:
         ).data
     )
     rich.print("[green][+][/] done — commit and test")
+
 
 @app.command()
 def download(version: str) -> None:
@@ -542,6 +559,7 @@ def download(version: str) -> None:
 
     download_version(version_minor)
 
+
 @app.command()
 def scaffold(
     version: str,
@@ -557,7 +575,9 @@ def scaffold(
     path = future_header_path(version_minor)
 
     if not path.exists():
-        rich.print(f"[...] header missing — creating full scaffold for 3.{version_minor}")
+        rich.print(
+            f"[...] header missing — creating full scaffold for 3.{version_minor}"
+        )
         create_header_if_needed(version_minor, slots)
         return
 
@@ -619,8 +639,11 @@ def gen_table(
         out.write_text(table, encoding="utf-8")
         rich.print(f"[green][+][/] wrote {out.relative_to(AIOCAPI_PATH)}")
 
+
 @app.command()
-def status(version: str = Argument(None, help="e.g. 3.12 — omit for all headers")) -> None:
+def status(
+    version: str = Argument(None, help="e.g. 3.12 — omit for all headers"),
+) -> None:
     """Show which capsule slots look implemented vs still TODO."""
     slots = load_capsule_slots()
 
@@ -666,8 +689,9 @@ def status(version: str = Argument(None, help="e.g. 3.12 — omit for all header
             rich.print(f"  [yellow]![/] no refs/asyncio_3{ver}.c — run download")
 
         percentage = (done / len(slots)) * 100
-        rich.print(f"  [bold]{done}/{len(slots)}[/] function slots look implemented [bold green]{percentage:0.2f}%[/]\n")
-
+        rich.print(
+            f"  [bold]{done}/{len(slots)}[/] function slots look implemented [bold green]{percentage:0.2f}%[/]\n"
+        )
 
 
 @app.command("list-slots")
@@ -677,6 +701,7 @@ def list_slots() -> None:
     for s in slots:
         rich.print(f"[cyan]{s.name}[/] :: {s.return_type} ({s.params})")
     rich.print(f"\n[bold]{len(slots)}[/] slots")
+
 
 if __name__ == "__main__":
     app()

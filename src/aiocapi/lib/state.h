@@ -148,17 +148,22 @@ error:
     return NULL;
 }
 
+/* Vizonex's special magical segfault tracker macro if you make a pull
+request and it has this macro on it please remove it it's here for
+catching segfaults and that's it. */
+#define SEGFAULT_DEBUG(fmt, ...) \
+    printf("[DEBUG %s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__)
 
 
 
 #define MOD_STATE_CAST(op) _Py_CAST(mod_state*, (op))
 /* Underscore is here to prevent overlapping with the real Future_Check etc... */
-#define _Future_Check(state, obj) Py_IS_TYPE(obj, MOD_STATE_CAST(state)->FutureType)
+#define _Future_Check(state, obj) PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->FutureType)
 #define _Future_CheckExact(state, obj) \
     (Py_IS_TYPE(obj, MOD_STATE_CAST(state)->FutureType) || \
-     PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->FutureType))
+     PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->FutureType) )
 
-#define _Task_Check(state, obj) Py_IS_TYPE(obj, MOD_STATE_CAST(state)->TaskType)
+#define _Task_Check(state, obj) PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->TaskType)
 #define _Task_CheckExact(state, obj) \
     (Py_IS_TYPE(obj, MOD_STATE_CAST(state)->TaskType) || \
      PyObject_TypeCheck(obj, MOD_STATE_CAST(state)->TaskType))
@@ -185,11 +190,22 @@ future_tp_alloc(void* state){
 static int 
 future_tp_init(void* state, PyObject* self, PyObject* loop){
     PyTypeObject* tp = MOD_STATE_CAST(state)->FutureType;
-    PyObject* args = PyTuple_Pack(1, loop);
+    PyObject* kwargs = NULL;
+    PyObject* args = PyTuple_New(0);
     if (args == NULL){
-        return -1;
+        return NULL;
     }
-    int ret = tp->tp_init(self, args, NULL);
+    if (loop != NULL){
+        kwargs = PyDict_New();
+        if (kwargs == NULL){
+            Py_DECREF(args);
+            return -1;
+        }
+        PyDict_SetItemString(kwargs, "loop", loop);
+    }
+    
+    int ret = tp->tp_init(self, args, kwargs);
+    Py_XDECREF(kwargs);
     Py_DECREF(args);
     return ret;
 }
