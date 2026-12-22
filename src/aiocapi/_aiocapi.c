@@ -29,6 +29,7 @@ aiocapi_module_clear(PyObject* self){
     Py_CLEAR(state->asyncio_task_get_stack_func);
     Py_CLEAR(state->context_kwname);
     Py_CLEAR(state->call_soon_name);
+    Py_CLEAR(state->cancel_name);
     return 0;
 }
 
@@ -50,6 +51,8 @@ aiocapi_module_traverse(PyObject* self, visitproc visit, void* arg){
     Py_VISIT(state->asyncio_task_get_stack_func);
     Py_VISIT(state->context_kwname);
     Py_VISIT(state->call_soon_name);
+    Py_VISIT(state->cancel_name);
+
     return 0;
 }
 
