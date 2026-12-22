@@ -48,8 +48,6 @@ jobs:
     - name: 🛠️ Build AioCAPI
       run: uv sync --extra test
 
-    - name: ⏬ Install Pytest
-      run: uv pip install --group dev
     - name: Run PyTests
       env:
         COLOR: yes
