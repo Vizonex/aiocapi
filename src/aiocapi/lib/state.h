@@ -193,7 +193,7 @@ future_tp_init(void* state, PyObject* self, PyObject* loop){
     PyObject* kwargs = NULL;
     PyObject* args = PyTuple_New(0);
     if (args == NULL){
-        return NULL;
+        return -1;
     }
     if (loop != NULL){
         kwargs = PyDict_New();
