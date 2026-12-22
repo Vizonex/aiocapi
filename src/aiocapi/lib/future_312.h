@@ -1118,7 +1118,72 @@ aiocapi_312_Asyncio_IsCoroutine(void* state, PyObject* obj)
  * Capsule Setup implementation                                            *
  ***************************************************************************/
 
-// setup capsule here when finished.
+static void
+_capsule_free(AioCAPI* capi)
+{
+    PyMem_Free(capi);
+}
+
+static void
+_capsule_destructor(PyObject* o)
+{
+    AioCAPI* capi =
+        (AioCAPI*)PyCapsule_GetPointer(o, AioCAPI_CAPSULE_NAME);
+    _capsule_free(capi);
+}
+
+static PyObject*
+new_capsule(mod_state* state) 
+{
+    AioCAPI* capi = (AioCAPI*)PyMem_Malloc(sizeof(AioCAPI));
+    if (capi == NULL){
+        PyErr_NoMemory();
+        return NULL;
+    }
+
+    capi->state = ((void*)state);
+    capi->version = AioCAPI_VERSION;
+
+    /* Types & Exceptions */
+    capi->Future_Type = state->FutureType;
+    capi->Task_Type = state->TaskType;
+    capi->Exc_CancelledError = state->CancelledError;
+    capi->Exc_InvalidStateError = state->InvalidStateError;
+
+    /* Functions */
+    capi->Future_New = aiocapi_312_Future_New;
+    capi->Future_SetResult = aiocapi_312_Future_SetResult;
+    capi->Future_SetException = aiocapi_312_Future_SetException;
+    capi->Future_Cancel = aiocapi_312_Future_Cancel;
+    capi->Future_Done = aiocapi_312_Future_Done;
+    capi->Future_Cancelled = aiocapi_312_Future_Cancelled;
+    capi->Future_AddDoneCallback = aiocapi_312_Future_AddDoneCallback;
+    capi->Future_RemoveDoneCallback = aiocapi_312_Future_RemoveDoneCallback;
+    capi->Future_GetState = aiocapi_312_Future_GetState;
+    capi->Future_GetLoop = aiocapi_312_Future_GetLoop;
+    capi->Future_GetCallbacks = aiocapi_312_Future_GetCallbacks;
+    capi->Future_GetResult = aiocapi_312_Future_GetResult;
+    capi->Future_GetException = aiocapi_312_Future_GetException;
+    capi->Task_New = aiocapi_312_Task_New;
+    capi->Task_GetCoro = aiocapi_312_Task_GetCoro;
+    capi->Task_GetName = aiocapi_312_Task_GetName;
+    capi->Task_GetConext = aiocapi_312_Task_GetConext;
+    capi->Task_GetStack = aiocapi_312_Task_GetStack;
+    capi->Task_SetName = aiocapi_312_Task_SetName;
+    capi->Task_Cancel = aiocapi_312_Task_Cancel;
+    capi->Task_Cancelling = aiocapi_312_Task_Cancelling;
+    capi->Task_Uncancel = aiocapi_312_Task_Uncancel;
+    capi->Asyncio_IsFuture = aiocapi_312_Asyncio_IsFuture;
+    capi->Asyncio_IsCoroutine = aiocapi_312_Asyncio_IsCoroutine;
+
+
+    PyObject* ret =
+        PyCapsule_New(capi, AioCAPI_CAPSULE_NAME, _capsule_destructor);
+    if (ret == NULL) {
+        _capsule_free(capi);
+    }
+    return ret;
+}
 
 #ifdef __cplusplus
 }
