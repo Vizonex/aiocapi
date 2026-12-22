@@ -56,12 +56,6 @@ jobs:
         PIP_USER: 1
       run: uv run pytest tests -vv
       shell: bash
-    - name: run-tests
-      env:
-        COLOR: yes
-        PIP_USER: 1
-      run: pytest -vv
-      shell: bash
 
   dependabot:
     needs: [build]
