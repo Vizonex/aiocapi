@@ -23,11 +23,11 @@
 
 #include <Python.h>
 
-// #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 12)
-// #  define CPYTHON_ASYNCIO_312
-// #endif
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 12)
+#  define CPYTHON_ASYNCIO_312
+#endif
 
-// #ifdef CPYTHON_ASYNCIO_312
+#ifdef CPYTHON_ASYNCIO_312
 
 #ifdef __cplusplus
 extern "C" {
@@ -1189,6 +1189,6 @@ new_capsule(mod_state* state)
 }
 #endif
 
-// #endif /* CPYTHON_ASYNCIO_312 */
+#endif /* CPYTHON_ASYNCIO_312 */
 
 #endif /* __FUTURE_312_H__ */
