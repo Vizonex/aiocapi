@@ -46,7 +46,7 @@ jobs:
       uses: astral-sh/setup-uv@v7
     
     - name: 🛠️ Build AioCAPI
-      run: uv sync --extra pytest
+      run: uv sync --extra test
 
     - name: ⏬ Install Pytest
       run: uv pip install --group dev
