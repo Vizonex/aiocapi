@@ -6,11 +6,12 @@ Hybrid model:
   - real function bodies are written by hand per Python version
 
 Commands:
-  download 3.12     fetch refs + create future_312.h skeleton
-  scaffold 3.12     (re)emit function stubs from the capsule into the header
-  gen-table 3.12    print / write AioCAPI initializer wiring
-  status [3.12]     show which capsule slots look implemented
-  update-capi       refresh pythoncapi_compat.h
+  download 3.12             fetch refs + create future_312.h skeleton
+  scaffold 3.12             (re)emit function stubs from the capsule into the header
+  gen-table 3.12            print / write AioCAPI initializer wiring
+  status [3.12]             show which capsule slots look implemented
+  update-capi               refresh pythoncapi_compat.h
+  gen-capsule-code 3.12     Final cherry on top.
 """
 
 # Diclosure: AI attepted to write a better version of the script that was
@@ -246,7 +247,7 @@ HEADER_TEMPLATE = Template(
  *      -> fills generated stubs from aiocapi.h
  *   4. Implement stub bodies (remove NotImplementedError paths).
  *   5. python tools/fetch.py status 3.{{version}}
- *   6. python tools/fetch.py gen-table 3.{{version}}
+ *   6. python tools/fetch.py gen-capsule-code 3.{{version}}
  *
  * Capsule source of truth: src/aiocapi/aiocapi.h
  */

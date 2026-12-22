@@ -1,21 +1,6 @@
 #ifndef __FUTURE_311_H__
 #define __FUTURE_311_H__
 
-/* Scaffold for CPython 3.11
- *
- * Workflow:
- *   1. python tools/fetch.py download 3.11
- *   2. Copy FutureObj/TaskObj layout from refs/asyncio_311.c
- *      (or from tools/types.h) into the structs below.
- *   3. python tools/fetch.py scaffold 3.11
- *      -> fills generated stubs from aiocapi.h
- *   4. Implement stub bodies (remove NotImplementedError paths).
- *   5. python tools/fetch.py status 3.11
- *   6. python tools/fetch.py gen-table 3.11
- *
- * Capsule source of truth: src/aiocapi/aiocapi.h
- */
-
 #include <Python.h>
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 11)
