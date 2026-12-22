@@ -22,8 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-
-        os: [windows-latest, windows-11-arm]
+        os: [windows-latest, windows-11-arm, ubuntu, macos]
         # currently only 3.11 is supported so leave it as is...
         python-version: ['3.11']
         exclude:
@@ -47,7 +46,7 @@ jobs:
       uses: astral-sh/setup-uv@v7
     
     - name: 🛠️ Build AioCAPI
-      run: uv sync
+      run: uv sync --extra pytest
 
     - name: ⏬ Install Pytest
       run: uv pip install --group dev
