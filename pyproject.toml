@@ -34,3 +34,8 @@ dev = [
 test = [
     "pytest>=8.4.2",
 ]
+
+
+[tool.cibuildwheel]
+# Only build CPython 3.11
+build = "cp3{11}-*"
