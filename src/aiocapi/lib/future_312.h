@@ -709,15 +709,6 @@ aiocapi_312_Future_Cancel(void* state, PyObject* self, PyObject* msg)
 static int
 aiocapi_312_Future_Done(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Future_Done for CPython 3.12
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_Done
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
@@ -733,15 +724,6 @@ aiocapi_312_Future_Done(void* state, PyObject* self)
 static int
 aiocapi_312_Future_Cancelled(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Future_Cancelled for CPython 3.12
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_Cancelled
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
