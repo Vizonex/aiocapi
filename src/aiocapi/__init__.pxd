@@ -1,4 +1,5 @@
-from cpython.datetime cimport date_new
+# cython: freethreading_compatible = True
+
 cdef extern from "aiocapi.h":
     """
 static AioCAPI* Pyx_AioAPI = NULL;
