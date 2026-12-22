@@ -6,13 +6,13 @@ from test.test_asyncio.test_futures import (
     BaseFutureTests,
 )
 
+from aiocapi import Future
 from aiocapi._testcythonapi import (
     CythonFuture,
     HybridFuture,
     ModifiedCythonFuture,
     default_future_factory,
 )
-from aiocapi import Future
 
 # if you didn't see _testcythonapi's code
 # the classes are as follows.

@@ -8,15 +8,16 @@
 
 from aiocapi cimport (
     Future, Future_AddDoneCallback,
-    Future_AddDoneCallbackNoContext, Future_Cancel,
-    Future_Cancelled, Future_CancelNoMessage, Future_Check,
-    Future_CheckExact, Future_Done, Future_GetCallbacks,
+    Future_Cancel, Future_Cancelled, Future_CancelNoMessage, 
+    Future_Done, Future_GetCallbacks,
     Future_GetException, Future_GetLoop, Future_GetResult,
     Future_New, Future_RemoveDoneCallback,
-    Future_SetException, Future_SetResult, FutureState,
-    import_aiocapi, AioAPI
+    Future_SetException, Future_SetResult,
+    import_aiocapi, AioAPI, Task, Task_Cancel, Task_Cancelling, Task_Check,
+    Task_CheckExact, Task_GetContext, Task_GetCoro, Task_GetName,
+    Task_GetStack, Task_New, Task_SetName, Task_Uncancel
 )
-
+from asyncio import Task as aio_Task
 # be sure this is in your code otherwise (be in for the segafault festivals)
 if import_aiocapi() < 0:
     raise
@@ -87,6 +88,55 @@ cdef class CythonFuture(Future):
         Future_SetResult(self, result)
 
 
+cdef class CythonTask(Task):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+    
+    def get_coro(self):
+        return Task_GetCoro(self)
+    
+    def get_name(self) -> str:
+        return Task_GetName(self)
+    
+    def set_name(self, name: object) -> None:
+        Task_SetName(self, name)
+    
+    # GetStack is a Todo
+    # def get_stack(self, *, limit: int | None = None):
+    #     return Task_GetStack(self, limit or 0)
+
+    def cancelling(self) -> int:
+        return Task_Cancelling(self)
+    
+    def uncancel(self) -> int:
+        return Task_Uncancel(self)
+    
+
+
+cdef class HybridTask(Task):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+    
+    cpdef get_coro(self):
+        return Task_GetCoro(self)
+    
+    cpdef get_name(self):
+        return Task_GetName(self)
+    
+    cpdef set_name(self, object name):
+        Task_SetName(self, name)
+    
+    # def get_stack(self, *, limit: int | None = None):
+    #     return Task_GetStack(self, limit or 0)
+
+    cpdef cancelling(self):
+        return Task_Cancelling(self)
+    
+    cpdef uncancel(self):
+        return Task_Uncancel(self)
+
+
+
 cdef class HybridFuture(Future):
     """
     Tests a future featuring a hanful of 
@@ -152,6 +202,24 @@ cdef class ModifiedCythonFuture(CythonFuture):
 
     def __init__(self, *, loop=None) -> None:
         super().__init__(loop=loop)
+        self.value = 0
+
+    cpdef set_value(self, Py_ssize_t value):
+        self.value = value
+
+    cpdef Py_ssize_t get_value(self):
+        return self.value
+
+cdef class ModifiedCythonTask(CythonTask):
+    """A Cython future with addtional fields for testing inheritance works
+    and can be harmonized. this uses a Py_ssize_t object that must be 
+    memorized during the test. Test sees if subclassing with extra
+    attributes is possible."""
+    cdef:
+        Py_ssize_t value
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.value = 0
 
     cpdef set_value(self, Py_ssize_t value):
