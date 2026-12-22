@@ -237,7 +237,7 @@ future_set_result(void* state, FutureObj *fut, PyObject *res)
 
     if (fut->fut_state != STATE_PENDING) {
         PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError, "invalid state");
-        return NULL;
+        return -1;
     }
 
     assert(!fut->fut_result);
@@ -292,7 +292,7 @@ future_set_exception(void* state, FutureObj *fut, PyObject *exc)
         Py_DECREF(message);
         if (err == NULL) {
             Py_DECREF(exc_val);
-            return NULL;
+            return -1;
         }
         assert(PyExceptionInstance_Check(err));
 
@@ -804,7 +804,7 @@ aiocapi_312_Future_RemoveDoneCallback(void* state, PyObject* self, PyObject* fn)
             PyTuple_GET_ITEM(cb_tup, 0), fn, Py_EQ);
         Py_DECREF(cb_tup);
         if (cmp == -1) {
-            return NULL;
+            return -1;
         }
         if (cmp == 1) {
             /* callbacks[0] == fn */
@@ -891,7 +891,7 @@ aiocapi_312_Future_GetLoop(void* state, PyObject* self)
         return NULL;
     }
     FutureObj* fut = _Future_CAST(self);
-    ENSURE_FUTURE_ALIVE(state, self)
+    ENSURE_FUTURE_ALIVE(state, fut, NULL);
     return Py_NewRef(fut->fut_loop);
 }
 
@@ -962,7 +962,7 @@ aiocapi_312_Future_GetException(void* state, PyObject* self, PyObject** exceptio
     if (fut->fut_state != STATE_FINISHED) {
         PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError,
                         "Exception is not set.");
-        return NULL;
+        return -1;
     }
 
     if (fut->fut_state != STATE_FINISHED) {
@@ -1043,7 +1043,7 @@ static int
 aiocapi_312_Task_SetName(void* state, PyObject* self, PyObject* name)
 {
     if (task_tp_check(state, self) < 0){
-        return NULL;
+        return -1;
     }
     TaskObj* task = _Task_CAST(self);
 
@@ -1065,7 +1065,7 @@ aiocapi_312_Task_Cancel(void* state, PyObject* self, PyObject* msg)
 {
 
     if (task_tp_check(state, self) < 0){
-        return NULL;
+        return -1;
     }
     return task_cancel(state, _Task_CAST(self), msg);
 }
