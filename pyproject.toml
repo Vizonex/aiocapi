@@ -20,9 +20,6 @@ version = {attr = "aiocapi.__version__"}
 ci = [
     "cibuildwheel>=2.23.4",
 ]
-test = [
-    "pytest>=8.4.2",
-]
 
 [project.urls]
     repository = "https://github.com/Vizonex/aiocapi.git"
@@ -33,6 +30,9 @@ dev = [
     "tempita>=0.6.0",
     "typer>=0.23.2",
     "urllib3>=2.6.3",
+]
+test = [
+    "pytest>=8.4.2",
 ]
 
 
