@@ -18,8 +18,6 @@
 
 #include <Python.h>
 
-// #define CPYTHON_ASYNCIO_310
-
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
 #  define CPYTHON_ASYNCIO_310
@@ -40,6 +38,23 @@ extern "C" {
  * Struct definitions (fill from refs/asyncio_310.c)
  ***************************************************************************/
 
+ // XXX: Compiler doesn't know where to find this function so will
+// simply try overriding it, Just redefine them to be exposed verbaitum
+
+#if PY_VERSION_HEX < 0x030B0000
+
+/* Minimal definition of the 3.10 layout (only what we need) */
+typedef struct _err_stackitem {
+    PyObject *exc_type;
+    PyObject *exc_value;
+    PyObject *exc_traceback;
+    struct _err_stackitem *previous_item;
+} _PyErr_StackItem;
+
+/* The real function lives in libpython */
+PyAPI_FUNC(void) _PyErr_ChainStackItem(_PyErr_StackItem *exc_info);
+
+#endif
 
 typedef enum {
     STATE_PENDING,
@@ -93,58 +108,8 @@ typedef struct {
 #define _Future_CAST(op) _Py_CAST(FutureObj*, (op))
 #define _Task_CAST(op) _Py_CAST(TaskObj*, (op))
 
-// XXX: Compiler doesn't know where to find this function so will
-// simply try overriding it, Just redefine them verbaitum
 
 
-
-void
-_PyErr_ChainStackItem(_PyErr_StackItem *exc_info)
-{
-    PyThreadState *tstate = PyThreadState_GET();
-    // assert(_PyErr_Occurred(tstate));
-
-    int exc_info_given;
-    if (exc_info == NULL) {
-        exc_info_given = 0;
-        exc_info = tstate->exc_info;
-    } else {
-        exc_info_given = 1;
-    }
-    if (exc_info->exc_type == NULL || exc_info->exc_type == Py_None) {
-        return;
-    }
-
-    _PyErr_StackItem *saved_exc_info;
-    if (exc_info_given) {
-        /* Temporarily set the thread state's exc_info since this is what
-           _PyErr_SetObject uses for implicit exception chaining. */
-        saved_exc_info = tstate->exc_info;
-        tstate->exc_info = exc_info;
-    }
-
-    PyObject *exc, *val, *tb;
-    _PyErr_Fetch(tstate, &exc, &val, &tb);
-
-    PyObject *exc2, *val2, *tb2;
-    exc2 = exc_info->exc_type;
-    val2 = exc_info->exc_value;
-    tb2 = exc_info->exc_traceback;
-    PyErr_NormalizeException(&exc2, &val2, &tb2);
-    if (tb2 != NULL) {
-        PyException_SetTraceback(val2, tb2);
-    }
-
-    /* _PyErr_SetObject sets the context from PyThreadState. */
-    PyErr_SetObject(exc, val);
-    Py_DECREF(exc);  // since _PyErr_Occurred was true
-    Py_XDECREF(val);
-    Py_XDECREF(tb);
-
-    if (exc_info_given) {
-        tstate->exc_info = saved_exc_info;
-    }
-}
 
 
 
