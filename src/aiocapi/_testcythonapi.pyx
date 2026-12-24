@@ -15,7 +15,7 @@ from aiocapi cimport (
     Future_SetException, Future_SetResult,
     import_aiocapi, AioAPI, Task, Task_Cancel, Task_Cancelling, Task_Check,
     Task_CheckExact, Task_GetContext, Task_GetCoro, Task_GetName,
-    Task_GetStack, Task_New, Task_SetName, Task_Uncancel
+    Task_New, Task_SetName, Task_Uncancel
 )
 from asyncio import Task as aio_Task
 # be sure this is in your code otherwise (be in for the segafault festivals)
