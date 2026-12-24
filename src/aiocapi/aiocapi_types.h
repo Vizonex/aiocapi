@@ -32,6 +32,10 @@ extern "C" {
 
 #include <Python.h>
 
+/* Needed for 3.12+ otherwise cython assumes 
+it's a heap-type and trigger a segfault. */
+#define CYTHON_USE_TYPE_SPECS 1
+
 #define AIOCAPI_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
 #define AIOCAPI_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
 
