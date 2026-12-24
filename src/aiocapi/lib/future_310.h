@@ -18,6 +18,8 @@
 
 #include <Python.h>
 
+// #define CPYTHON_ASYNCIO_310
+
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
 #  define CPYTHON_ASYNCIO_310
@@ -95,129 +97,12 @@ typedef struct {
 // simply try overriding it, Just redefine them verbaitum
 
 
-#ifndef Py_NORMALIZE_RECURSION_LIMIT
-#define Py_NORMALIZE_RECURSION_LIMIT 32
-#endif
-
-/* Used in many places to normalize a raised exception, including in
-   eval_code2(), do_raise(), and PyErr_Print()
-
-   XXX: should PyErr_NormalizeException() also call
-            PyException_SetTraceback() with the resulting value and tb?
-*/
-void
-_PyErr_NormalizeException(PyThreadState *tstate, PyObject **exc,
-                          PyObject **val, PyObject **tb)
-{
-    int recursion_depth = 0;
-    tstate->recursion_headroom++;
-    PyObject *type, *value, *initial_tb;
-
-  restart:
-    type = *exc;
-    if (type == NULL) {
-        /* There was no exception, so nothing to do. */
-        tstate->recursion_headroom--;
-        return;
-    }
-
-    value = *val;
-    /* If PyErr_SetNone() was used, the value will have been actually
-       set to NULL.
-    */
-    if (!value) {
-        value = Py_None;
-        Py_INCREF(value);
-    }
-
-    /* Normalize the exception so that if the type is a class, the
-       value will be an instance.
-    */
-    if (PyExceptionClass_Check(type)) {
-        PyObject *inclass = NULL;
-        int is_subclass = 0;
-
-        if (PyExceptionInstance_Check(value)) {
-            inclass = PyExceptionInstance_Class(value);
-            is_subclass = PyObject_IsSubclass(inclass, type);
-            if (is_subclass < 0) {
-                goto error;
-            }
-        }
-
-        /* If the value was not an instance, or is not an instance
-           whose class is (or is derived from) type, then use the
-           value as an argument to instantiation of the type
-           class.
-        */
-        if (!is_subclass) {
-            PyObject *fixed_value = _PyErr_CreateException(type, value);
-            if (fixed_value == NULL) {
-                goto error;
-            }
-            Py_DECREF(value);
-            value = fixed_value;
-        }
-        /* If the class of the instance doesn't exactly match the
-           class of the type, believe the instance.
-        */
-        else if (inclass != type) {
-            Py_INCREF(inclass);
-            Py_DECREF(type);
-            type = inclass;
-        }
-    }
-    *exc = type;
-    *val = value;
-    tstate->recursion_headroom--;
-    return;
-
-  error:
-    Py_DECREF(type);
-    Py_DECREF(value);
-    recursion_depth++;
-    if (recursion_depth == Py_NORMALIZE_RECURSION_LIMIT) {
-        _PyErr_SetString(tstate, PyExc_RecursionError,
-                         "maximum recursion depth exceeded "
-                         "while normalizing an exception");
-    }
-    /* If the new exception doesn't set a traceback and the old
-       exception had a traceback, use the old traceback for the
-       new exception.  It's better than nothing.
-    */
-    initial_tb = *tb;
-    _PyErr_Fetch(tstate, exc, val, tb);
-    assert(*exc != NULL);
-    if (initial_tb != NULL) {
-        if (*tb == NULL)
-            *tb = initial_tb;
-        else
-            Py_DECREF(initial_tb);
-    }
-    /* Abort when Py_NORMALIZE_RECURSION_LIMIT has been exceeded, and the
-       corresponding RecursionError could not be normalized, and the
-       MemoryError raised when normalize this RecursionError could not be
-       normalized. */
-    if (recursion_depth >= Py_NORMALIZE_RECURSION_LIMIT + 2) {
-        if (PyErr_GivenExceptionMatches(*exc, PyExc_MemoryError)) {
-            Py_FatalError("Cannot recover from MemoryErrors "
-                          "while normalizing exceptions.");
-        }
-        else {
-            Py_FatalError("Cannot recover from the recursive normalization "
-                          "of an exception.");
-        }
-    }
-    goto restart;
-}
-
-
 
 void
 _PyErr_ChainStackItem(_PyErr_StackItem *exc_info)
 {
-    PyThreadState *tstate = _PyThreadState_GET();
-    assert(_PyErr_Occurred(tstate));
+    PyThreadState *tstate = PyThreadState_GET();
+    // assert(_PyErr_Occurred(tstate));
 
     int exc_info_given;
     if (exc_info == NULL) {
@@ -245,13 +130,13 @@ _PyErr_ChainStackItem(_PyErr_StackItem *exc_info)
     exc2 = exc_info->exc_type;
     val2 = exc_info->exc_value;
     tb2 = exc_info->exc_traceback;
-    _PyErr_NormalizeException(tstate, &exc2, &val2, &tb2);
+    PyErr_NormalizeException(&exc2, &val2, &tb2);
     if (tb2 != NULL) {
         PyException_SetTraceback(val2, tb2);
     }
 
     /* _PyErr_SetObject sets the context from PyThreadState. */
-    _PyErr_SetObject(tstate, exc, val);
+    PyErr_SetObject(exc, val);
     Py_DECREF(exc);  // since _PyErr_Occurred was true
     Py_XDECREF(val);
     Py_XDECREF(tb);
