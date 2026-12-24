@@ -9,8 +9,10 @@
 #include "aiocapi.h"
 
 
-/* Versions currently implemented go here... */
+/* Versions currently implemented go here when a new version is 
+implemented add it's header here like the rest. */
 
+#include "lib/future_310.h"
 #include "lib/future_311.h"
 
 
@@ -26,7 +28,6 @@ aiocapi_module_clear(PyObject* self){
 
     Py_CLEAR(state->iscoroutine_typecache);
     Py_CLEAR(state->asyncio_iscoroutine_func);
-    Py_CLEAR(state->asyncio_task_get_stack_func);
     Py_CLEAR(state->context_kwname);
     Py_CLEAR(state->call_soon_name);
     return 0;
@@ -47,7 +48,6 @@ aiocapi_module_traverse(PyObject* self, visitproc visit, void* arg){
 
     Py_VISIT(state->iscoroutine_typecache);
     Py_VISIT(state->asyncio_iscoroutine_func);
-    Py_VISIT(state->asyncio_task_get_stack_func);
     Py_VISIT(state->context_kwname);
     Py_VISIT(state->call_soon_name);
     return 0;

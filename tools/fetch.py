@@ -38,7 +38,9 @@ Commands:
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -702,6 +704,74 @@ def list_slots() -> None:
     for s in slots:
         rich.print(f"[cyan]{s.name}[/] :: {s.return_type} ({s.params})")
     rich.print(f"\n[bold]{len(slots)}[/] slots")
+
+
+@app.command("install-tests")
+def install_tests(
+    version: str | None = Argument(
+        None, help="e.g. 3.12 (defaults to current interpreter)"
+    ),
+    force: bool = Option(False, "--force", help="Overwrite existing test package"),
+) -> None:
+    """Download CPython's Lib/test into the active interpreter's stdlib.
+
+    Needed because uv-managed (python-build-standalone) builds omit the
+    test package.  Safe for development / CI only.
+    """
+    import sys
+    import sysconfig
+    import tarfile
+    import tempfile
+
+    # 1. Resolve interpreter + full version
+    if version is None:
+        major, minor, micro, *_ = sys.version_info
+        full = f"{major}.{minor}.{micro}"
+    else:
+        # map 3.12 -> current patch of that series or require full version
+        full = version
+
+    stdlib = Path(sysconfig.get_path("stdlib"))
+    dest = stdlib / "test"
+
+    if dest.is_dir() and not force:
+        try:
+            import test  # noqa: F401
+
+            rich.print("[green]test package already present[/]")
+            return
+        except ImportError:
+            pass
+
+    url = f"https://www.python.org/ftp/python/{full}/Python-{full}.tgz"
+    rich.print(f"[cyan]Downloading[/] {url}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tgz = os.path.join(tmp, "Python.tgz")
+        data = urllib3.request(
+            "GET",
+            url,
+            headers={"User-Agent": DEFAULT_USER_AGENT},
+        ).data
+
+        with open(tgz, "wb") as w:
+            w.write(data)
+
+        with tarfile.open(tgz) as tf:
+            # extract only members under Python-*/Lib/test/
+            members = [
+                m
+                for m in tf.getmembers()
+                if "/Lib/test/" in m.name or m.name.endswith("/Lib/test")
+            ]
+            tf.extractall(tmp, members=members, filter="fully_trusted")
+
+        src = next(Path(tmp).rglob("Lib/test"))
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(src, dest)
+
+    rich.print(f"[green]+[/] installed test package -> {dest}")
 
 
 if __name__ == "__main__":

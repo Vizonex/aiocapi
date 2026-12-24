@@ -110,6 +110,7 @@ typedef struct PyFutureObject {
     PyObject_HEAD
     PyObject* fut_loop;
     PyObject* fut_callback0;
+    PyObject *fut_context0;
     PyObject* fut_callbacks;
     PyObject* fut_exception;
     PyObject* fut_exception_tb;
