@@ -3,7 +3,8 @@ from importlib.util import find_spec
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
-
+from pathlib import Path
+from shutil import rmtree
 
 def package_exists(module: str) -> None:
     """Checks to see if a package exists without needing to import or execute it's code.
@@ -29,18 +30,23 @@ class aiocapi_build_ext(build_ext):
             "Produce a colorized HTML version of the Cython source.",
         ),
         ("cython-directives=", None, "Cythion compiler directives"),
+        ("force", None, "remove build directory and forces project to rebuild.")
     ]
 
     def initialize_options(self) -> None:
         self.cython_always = False
         self.cython_annotate = False
         self.cython_directives = None
+        self.force = False
         super().initialize_options()
 
     # copied from winloop you have my permission to use this elsewhere as needed...
     def finalize_options(self) -> None:
         need_cythonize = self.cython_always
         cfiles = {}
+        build_dir = Path(__file__).parent / "build"
+        if self.force and build_dir.exists():
+            rmtree(build_dir)
 
         for extension in self.distribution.ext_modules:
             for i, sfile in enumerate(extension.sources):
