@@ -546,7 +546,7 @@ create_cancelled_error(void *state, PyObject *msg)
 static void
 future_set_cancelled_error(void *state, FutureObj *fut)
 {
-    PyObject *exc = create_cancelled_error(fut->fut_cancel_msg);
+    PyObject *exc = create_cancelled_error(state, fut->fut_cancel_msg);
     PyErr_SetObject(MOD_STATE_CAST(state)->CancelledError, exc);
     Py_DECREF(exc);
 
