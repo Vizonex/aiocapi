@@ -1032,14 +1032,11 @@ aiocapi_311_Task_Cancel(void* state, PyObject* self, PyObject* msg)
         PyObject *res;
         int is_true;
 
-        PyObject* cancel_name = PyUnicode_InternFromString("cancel");
-        if (cancel_name == NULL){
-            return -1;
-        }
+      
         /* XXX: You don't know if the object is a C Future or not so 
         this is the safer route. */
         res = PyObject_CallMethodOneArg(task->task_fut_waiter,
-                                    cancel_name, msg);
+                                    MOD_STATE_CAST(state)->cancel_name, msg);
         if (res == NULL) {
             return -1;
         }

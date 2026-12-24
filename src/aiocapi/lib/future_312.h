@@ -520,7 +520,7 @@ FutureObj_get_callbacks(void* state, FutureObj *fut)
     return callbacks;
 }
 
-/* _asyncio_Task_cancel_impl */
+/* _asyncio_Task_get_name_impl */
 static PyObject *
 task_get_name(TaskObj *self)
 /*[clinic end generated code: output=0ecf1570c3b37a8f input=a4a6595d12f4f0f8]*/
@@ -881,7 +881,6 @@ aiocapi_312_Future_GetState(void* state, PyObject* self)
         return -1;
     }
     return fut->fut_state;
-
 }
 
 static PyObject*
