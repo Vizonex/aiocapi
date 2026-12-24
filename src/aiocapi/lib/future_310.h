@@ -33,7 +33,6 @@ extern "C" {
 #include "../aiocapi.h"
 #include "state.h"
 #include "pythoncapi_compat.h"
-#include "pycore_pyerrors.h" // _PyErr_ClearExcState() needed for backwards compatibility.
 
 /***************************************************************************
  * Struct definitions (fill from refs/asyncio_310.c)
@@ -91,6 +90,14 @@ typedef struct {
 
 #define _Future_CAST(op) _Py_CAST(FutureObj*, (op))
 #define _Task_CAST(op) _Py_CAST(TaskObj*, (op))
+
+// XXX: Compiler doesn't know where to find this function so will
+// simply try overriding it 
+
+static inline void _PyErr_ClearExcState(_PyErr_StackItem *exc_state)
+{
+    Py_CLEAR(exc_state->exc_value);
+}
 
 /***************************************************************************
  * Borrowed asyncio function implementations                               *
