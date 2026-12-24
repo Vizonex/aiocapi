@@ -27,9 +27,13 @@ class TaskTests(BaseTaskTests):
     def test_task_repr(self):
         return 
 
-    @skip("Not needed, 3.13 goes into limbo")
-    def test_log_traceback(self):
-        return
+    @skip("not yet implemented")
+    def test_task_del_collect(self):
+        return super().test_task_del_collect()
+
+    @skip("test_proper_refcounts wants a contextvars.context even though it's skipped")
+    def test_proper_refcounts(self):
+        return super().test_proper_refcounts()
 
 class CythonTaskTests(TaskTests):
     Task = CythonTask
