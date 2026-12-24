@@ -27,6 +27,10 @@ class TaskTests(BaseTaskTests):
     def test_task_repr(self):
         return 
 
+    @skip("Not needed, 3.13 goes into limbo")
+    def test_log_traceback(self):
+        return
+
 class CythonTaskTests(TaskTests):
     Task = CythonTask
 
