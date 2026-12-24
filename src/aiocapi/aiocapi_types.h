@@ -32,8 +32,11 @@ extern "C" {
 
 #include <Python.h>
 
-/* Needed for 3.12+ otherwise cython assumes 
-it's a heap-type and trigger a segfault. */
+/* Python 3.12+ makes some types (e.g. asyncio.Future) heap types.
+ * Cython defaults to static types. Setting CYTHON_USE_TYPE_SPECS=1
+ * tells Cython to generate heap types instead, which is required
+ * for correct inheritance and to avoid segfaults on 3.12+.
+ */
 #define CYTHON_USE_TYPE_SPECS 1
 
 #define AIOCAPI_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
