@@ -18,7 +18,6 @@
 
 #include <Python.h>
 
-#define CPYTHON_ASYNCIO_310
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
 #  define CPYTHON_ASYNCIO_310
