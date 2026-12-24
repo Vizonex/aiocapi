@@ -747,7 +747,7 @@ task_cancel(void* state, TaskObj *self, PyObject *msg)
                                     cancel_name, msg);
         Py_DECREF(cancel_name);
         if (res == NULL) {
-            return NULL;
+            return -1;
         }
         is_true = PyObject_IsTrue(res);
         Py_DECREF(res);
