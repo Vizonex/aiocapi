@@ -24,6 +24,7 @@ typedef struct {
     /* Python fallback for loop.call_soon hooks coming in a later update. */
     PyObject* context_kwname;
     PyObject* call_soon_name;
+    PyObject* cancel_name;
 
 } mod_state;
 
@@ -67,6 +68,10 @@ mod_state* mod_state_init(PyObject* module){
         return NULL;
     }
 
+    state->cancel_name = PyUnicode_InternFromString("cancel");
+    if (state->cancel_name == NULL){
+        return NULL;
+    }
 
 /* Some Macros originate from (_asynciomodule.c) provided for syncing
  * data, objects and types. 

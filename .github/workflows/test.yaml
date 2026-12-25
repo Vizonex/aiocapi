@@ -24,7 +24,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest]
         # currently only 3.11 is supported so leave it as is...
-        python-version: ['3.10', '3.11']
+        python-version: ['3.10', '3.11', "3.12", "3.13"]
         exclude:
           - os: windows-11-arm  # setup-python action only supports 3.11+
             python-version: '3.10'
@@ -52,7 +52,7 @@ jobs:
       env:
         COLOR: yes
         PIP_USER: 1
-      run: uv run pytest tests
+      run: uv run pytest tests -vv
       shell: bash
 
   dependabot:

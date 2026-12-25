@@ -14,6 +14,8 @@ implemented add it's header here like the rest. */
 
 #include "lib/future_310.h"
 #include "lib/future_311.h"
+#include "lib/future_312.h"
+#include "lib/future_313.h"
 
 
 
@@ -30,6 +32,7 @@ aiocapi_module_clear(PyObject* self){
     Py_CLEAR(state->asyncio_iscoroutine_func);
     Py_CLEAR(state->context_kwname);
     Py_CLEAR(state->call_soon_name);
+    Py_CLEAR(state->cancel_name);
     return 0;
 }
 
@@ -50,6 +53,8 @@ aiocapi_module_traverse(PyObject* self, visitproc visit, void* arg){
     Py_VISIT(state->asyncio_iscoroutine_func);
     Py_VISIT(state->context_kwname);
     Py_VISIT(state->call_soon_name);
+    Py_VISIT(state->cancel_name);
+
     return 0;
 }
 
