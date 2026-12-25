@@ -21,8 +21,6 @@ typedef struct {
 
     PyObject* iscoroutine_typecache;
     PyObject* asyncio_iscoroutine_func; 
-    PyObject* asyncio_task_get_stack_func;
-    
     /* Python fallback for loop.call_soon hooks coming in a later update. */
     PyObject* context_kwname;
     PyObject* call_soon_name;
@@ -131,12 +129,8 @@ mod_state* mod_state_init(PyObject* module){
     SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
     SET_MOD_ATTR(CancelledError, "CancelledError")
 
-    WITH_MOD("asyncio.base_tasks")
-    SET_MOD_ATTR(asyncio_task_get_stack_func, "_task_get_stack");
-
-
     WITH_MOD("asyncio.coroutines")
-    SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine");
+    SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine")
 
    
 

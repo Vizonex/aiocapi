@@ -757,7 +757,7 @@ def install_tests(
         with open(tgz, "wb") as w:
             w.write(data)
 
-        with tarfile.open(tgz, ) as tf:
+        with tarfile.open(tgz) as tf:
             # extract only members under Python-*/Lib/test/
             members = [
                 m
