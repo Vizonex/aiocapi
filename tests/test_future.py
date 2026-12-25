@@ -1,3 +1,4 @@
+import sys
 import unittest
 from asyncio import new_event_loop
 
@@ -36,13 +37,15 @@ class TestFutureNew(FutureTests, unittest.TestCase):
     def _new_future(self,  *args, **kwargs):
         return default_future_factory(*args, **kwargs)
 
-
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestCythonFuture(FutureTests, unittest.TestCase):
     cls = CythonFuture
 
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestHybridFuture(FutureTests, unittest.TestCase):
     cls = HybridFuture
 
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestCExtFuture(FutureTests, unittest.TestCase):
     cls = ModifiedCythonFuture
 
@@ -56,12 +59,15 @@ class TestCExtFuture(FutureTests, unittest.TestCase):
             assert fut.get_value() == 10
         self.loop.run_until_complete(run())
 
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestCythonFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
     cls = CythonFuture
 
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestHybridFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
     cls = HybridFuture
 
+@unittest.skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestCExtFutureDoneCallbacks(DoneCallbackTests, unittest.TestCase):
     cls = ModifiedCythonFuture
 

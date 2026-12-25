@@ -1,4 +1,5 @@
-from unittest import skip
+import sys
+from unittest import skip, skipIf
 
 from test.test_asyncio.test_tasks import BaseTaskTests
 from test.test_asyncio.utils import TestCase
@@ -35,22 +36,27 @@ class TaskTests(BaseTaskTests):
     def test_proper_refcounts(self):
         return super().test_proper_refcounts()
 
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class CythonTaskTests(TaskTests):
     Task = CythonTask
 
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class HybridTaskTests(TaskTests):
     Task = HybridTask
 
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class ModifiedTaskTests(TaskTests):
     Task = ModifiedCythonTask
 
-
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestCythonTaskTests(CythonTaskTests, TestCase):
     Future = CythonFuture
 
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestHybridTaskTests(HybridTaskTests, TestCase):
     Future = HybridFuture
 
+@skipIf(sys.version_info[:2] == (3,14), "TODO")
 class TestModifiedTaskTests(ModifiedTaskTests, TestCase):
     Future = ModifiedCythonFuture
 

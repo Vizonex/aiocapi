@@ -9,6 +9,8 @@ extern "C" {
 #include <stdint.h>
 #include "pythoncapi_compat.h"
 
+
+
 typedef struct {
     PyTypeObject* FutureType;
     PyTypeObject* TaskType;
@@ -27,7 +29,6 @@ typedef struct {
     PyObject* context_kwname;
     PyObject* call_soon_name;
     PyObject* cancel_name;
-
 } mod_state;
 
 // reference to the coming soon C module.
@@ -158,6 +159,16 @@ request and it has this macro on it please remove it it's here for
 catching segfaults and that's it. */
 #define SEGFAULT_DEBUG(fmt, ...) \
     printf("[DEBUG %s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__)
+
+
+/* 
+Shortcut for multiple Py_BEGIN_CRITICAL_SECTION and Py_END_CRITICAL_SECTION 
+Marcos. Used primarly for 3.14 to remain accurate with locking assertions.
+*/
+#define AIOCAPI_CALL_CRITICAL_SECTION(RET, SELF, FUNC, ...) \
+    Py_BEGIN_CRITICAL_SECTION(SELF); \
+    RET = FUNC(__VA_ARGS__);        \
+    Py_END_CRITICAL_SECTION()
 
 
 
