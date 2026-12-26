@@ -14,7 +14,7 @@
 #include "lib/future_311.h"
 #include "lib/future_312.h"
 #include "lib/future_313.h"
-
+#include "lib/future_314.h"
 
 
 static int 
@@ -58,6 +58,34 @@ aiocapi_module_traverse(PyObject* self, visitproc visit, void* arg){
     return 0;
 }
 
+static int
+module_exec(PyObject* mod)
+{
+    mod_state* state = mod_state_init(mod);
+    if (state == NULL){
+        return -1;
+    }
+    PyObject* capsule = new_capsule(state);
+    if (capsule == NULL) {
+        return -1;
+    }
+    if (PyModule_Add(mod, AioCAPI_CAPI_NAME, capsule) < 0) {
+        Py_XDECREF(capsule);
+        return -1;
+    }
+    return 0;
+}
+
+static struct PyModuleDef_Slot module_slots[] = {
+    {Py_mod_exec, module_exec},
+#if PY_VERSION_HEX >= 0x030c00f0
+    {Py_mod_multiple_interpreters, Py_MOD_PER_INTERPRETER_GIL_SUPPORTED},
+#endif
+#if PY_VERSION_HEX >= 0x030d00f0
+    {Py_mod_gil, Py_MOD_GIL_NOT_USED},
+#endif
+    {0, NULL},
+};
 static struct PyModuleDef aiocapi_module = {
     PyModuleDef_HEAD_INIT,
     .m_name = "aiocapi._aiocapi",
@@ -65,36 +93,13 @@ static struct PyModuleDef aiocapi_module = {
     .m_traverse = aiocapi_module_traverse,
     .m_clear = aiocapi_module_clear,
     .m_free = (freefunc)aiocapi_module_free,
+    .m_slots = module_slots
 };
 
-PyMODINIT_FUNC 
-PyInit__aiocapi(void){
-    PyObject* module;
 
-    module = PyState_FindModule(&aiocapi_module);
-    if (module != NULL){
-        // puts("PyState_FindModule success!");
-        Py_INCREF(module);
-        return module;
-    }
-    module = PyModule_Create(&aiocapi_module);
-    if (module == NULL){
-        // puts("PyModule_Create failed!");
-        goto error;
-    }
-    mod_state* state = mod_state_init(module);
-    if (state == NULL){
-        goto error;
-    }
-    PyObject* capsule = new_capsule(state);
-    if (capsule == NULL) {
-        goto error;
-    }
-    if (PyModule_Add(module, AioCAPI_CAPI_NAME, capsule) < 0) {
-        goto error;
-    }
-    return module;
-error:
-    Py_XDECREF(module);
-    return NULL;
+
+PyMODINIT_FUNC
+PyInit__aiocapi(void)
+{
+    return PyModuleDef_Init(&aiocapi_module);
 }
