@@ -9,6 +9,8 @@ extern "C" {
 #include <stdint.h>
 #include "pythoncapi_compat.h"
 
+
+
 typedef struct {
     PyTypeObject* FutureType;
     PyTypeObject* TaskType;
@@ -25,7 +27,6 @@ typedef struct {
     PyObject* context_kwname;
     PyObject* call_soon_name;
     PyObject* cancel_name;
-
 } mod_state;
 
 // reference to the coming soon C module.
@@ -120,6 +121,9 @@ mod_state* mod_state_init(PyObject* module){
      * this is a safety measure to ensure C Type objects are 
      * being obtained. */
 
+     /* TODO (Vizonex): As a performance saving measure,
+      * Try importing some items from just _asyncio only. 
+      * However keep importing asyncio.coroutines.iscoroutine as is. */
     WITH_MOD("_asyncio")
     SET_TYPE(FutureType, "Future")
     SET_TYPE(TaskType, "Task")
@@ -129,6 +133,11 @@ mod_state* mod_state_init(PyObject* module){
     SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
     SET_MOD_ATTR(CancelledError, "CancelledError")
 
+    /* TODO: Remove _task_get_stack */
+    WITH_MOD("asyncio.base_tasks")
+    SET_MOD_ATTR(asyncio_task_get_stack_func, "_task_get_stack");
+
+    
     WITH_MOD("asyncio.coroutines")
     SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine")
 
@@ -152,6 +161,16 @@ request and it has this macro on it please remove it it's here for
 catching segfaults and that's it. */
 #define SEGFAULT_DEBUG(fmt, ...) \
     printf("[DEBUG %s:%d] " fmt "\n", __FILE__, __LINE__, ##__VA_ARGS__)
+
+
+/* 
+Shortcut for multiple Py_BEGIN_CRITICAL_SECTION and Py_END_CRITICAL_SECTION 
+Marcos. Used primarly for 3.14 to remain accurate with locking assertions.
+*/
+#define AIOCAPI_CALL_CRITICAL_SECTION(RET, SELF, FUNC, ...) \
+    Py_BEGIN_CRITICAL_SECTION(SELF); \
+    RET = FUNC(__VA_ARGS__);        \
+    Py_END_CRITICAL_SECTION()
 
 
 
