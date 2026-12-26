@@ -1060,15 +1060,6 @@ aiocapi_314_Future_GetState(void* state, PyObject* self)
 static PyObject*
 aiocapi_314_Future_GetLoop(void* state, PyObject* self)
 {
-    /* TODO(aiocapi): implement Future_GetLoop for CPython 3.14
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetLoop
-     */
     if (future_tp_check(state, self) < 0){
         return NULL;
     }
@@ -1224,7 +1215,7 @@ aiocapi_314_Task_Cancel(void* state, PyObject* self, PyObject* msg)
     }
     int ret = -1;
     AIOCAPI_CALL_CRITICAL_SECTION(ret, self, task_cancel, state, _Task_CAST(self), msg);
-    return -1;
+    return ret;
 }
 
 static int
