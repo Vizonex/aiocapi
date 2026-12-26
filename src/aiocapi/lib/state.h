@@ -123,6 +123,9 @@ mod_state* mod_state_init(PyObject* module){
      * this is a safety measure to ensure C Type objects are 
      * being obtained. */
 
+     /* TODO (Vizonex): As a performance saving measure,
+      * Try importing some items from just _asyncio only. 
+      * However keep importing asyncio.coroutines.iscoroutine as is. */
     WITH_MOD("_asyncio")
     SET_TYPE(FutureType, "Future")
     SET_TYPE(TaskType, "Task")
@@ -132,10 +135,11 @@ mod_state* mod_state_init(PyObject* module){
     SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
     SET_MOD_ATTR(CancelledError, "CancelledError")
 
+    /* TODO: Remove _task_get_stack */
     WITH_MOD("asyncio.base_tasks")
     SET_MOD_ATTR(asyncio_task_get_stack_func, "_task_get_stack");
 
-
+    
     WITH_MOD("asyncio.coroutines")
     SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine");
 

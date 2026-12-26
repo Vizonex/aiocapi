@@ -18,7 +18,6 @@
 
 #include <Python.h>
 
-
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 14)
 #  define CPYTHON_ASYNCIO_314
 #endif
@@ -490,12 +489,14 @@ future_get_result(void *state, FutureObj *fut, PyObject **result)
 
     if (fut->fut_state == STATE_CANCELLED) {
         future_set_cancelled_error(state, fut);
+        *result = NULL;
         return -1;
     }
 
     if (fut->fut_state != STATE_FINISHED) {
         PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError,
                         "Result is not set.");
+        *result = NULL;
         return -1;
     }
 
@@ -1096,17 +1097,17 @@ static int
 aiocapi_314_Future_GetResult(void* state, PyObject* self, PyObject** result)
 {
     if (future_tp_check(state, self) < 0){
+        *result = NULL;
         return -1;
     }
-    
-
     if (!future_is_alive(_Future_CAST(self))) {
-        PyErr_SetString(MOD_STATE_CAST(self)->InvalidStateError,
+        PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError,
                         "Future object is not initialized.");
+        *result = NULL;
         return -1;
     }
     int res = -1;
-    PyObject* _result;
+    PyObject* _result = NULL;
     AIOCAPI_CALL_CRITICAL_SECTION(res, self, future_get_result, state, _Future_CAST(self), &_result)
 
     if (res == -1){
@@ -1130,6 +1131,7 @@ aiocapi_314_Future_GetException(void* state, PyObject* self, PyObject** exceptio
     if (future_tp_check(state, self) < 0){
         return -1;
     }
+    *exception = NULL;
     int ret = -1;
     AIOCAPI_CALL_CRITICAL_SECTION(ret, self, future_get_exception, state, _Future_CAST(self), exception)
     return ret;
