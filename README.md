@@ -17,7 +17,7 @@ It supports 3.10-3.15 currently as well as free-threading versions for 3.14 and 
 It's possible to implement these features and more in C including
 
 - Subclassing Future objects
-- Creating Task Objects
+- Manipulate Future & Task Objects 
 
 
 ```C
