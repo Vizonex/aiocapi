@@ -17,15 +17,15 @@ jobs:
     # Create a matrix of all architectures & versions to build.
     # This enables the next step to run cibuildwheel in parallel.
     # From https://iscinumpy.dev/post/cibuildwheel-2-10-0/#only-210
-    name: 📀 Generate wheels matrix
+    name: Generate wheels matrix
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.set-matrix.outputs.include }}
     steps:
       - uses: actions/checkout@v7
       - name: Install cibuildwheel
-      # Nb. keep cibuildwheel version pin consistent with job below
-        run: pip install --group ci
+        run: python -m pip install --group wheels
+
       - id: set-matrix
         run: |
           MATRIX=$(
@@ -33,9 +33,9 @@ jobs:
               cibuildwheel --print-build-identifiers --platform linux \
               | jq -nRc '{"only": inputs, "os": "ubuntu-latest"}' \
               && cibuildwheel --print-build-identifiers --platform macos --archs arm64 \
-              | jq -nRc '{"only": inputs, "os": "macos-15"}' \
+              | jq -nRc '{"only": inputs, "os": "macos-26"}' \
               && cibuildwheel --print-build-identifiers --platform macos --archs x86_64 \
-              | jq -nRc '{"only": inputs, "os": "macos-15-intel"}' \
+              | jq -nRc '{"only": inputs, "os": "macos-26-intel"}' \
               && cibuildwheel --print-build-identifiers --platform windows --archs AMD64 \
               | jq -nRc '{"only": inputs, "os": "windows-latest"}' \
               && cibuildwheel --print-build-identifiers --platform windows --archs ARM64 \
@@ -65,7 +65,7 @@ jobs:
         if: ${{ inputs.prerelease-pythons }}
         run: echo "CIBW_ENABLE=cpython-prerelease" >> $GITHUB_ENV
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.4.0
+        uses: pypa/cibuildwheel@v4.3.5
         with:
           only: ${{ matrix.only }}
           output-dir: dist

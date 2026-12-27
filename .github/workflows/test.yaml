@@ -1,4 +1,3 @@
-# NOTE I'm borrowing from pycares & cyares so that we don't have to reinvent the wheel.
 name: Test
 
 on:
@@ -22,9 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest]
-        # currently only 3.11 is supported so leave it as is...
-        python-version: ['3.11', "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
+        # NOTE: macos-latest is under problems at the moment.
+        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-26]
+        python-version: ['3.10', '3.11', "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
         exclude:
           - os: windows-11-arm  # setup-python action only supports 3.11+
             python-version: '3.10'
@@ -52,7 +51,7 @@ jobs:
       env:
         COLOR: yes
         PIP_USER: 1
-      run: uv run pytest tests -vv
+      run: uv run pytest tests
       shell: bash
 
   dependabot:

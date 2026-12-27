@@ -1026,18 +1026,6 @@ aiocapi_312_Task_GetConext(void* state, PyObject* self)
     RETURN_PYOBJECT_IF_NOT_NULL(task->task_context);
 }
 
-// TODO: This on the verge of deletion soon. Not sure many people will use it
-// and it's a pure python hotpath call.
-static PyObject*
-aiocapi_312_Task_GetStack(void* state, PyObject* self, int limit)
-{
-    // WARNING: This function is also deprecated is is scheduled for removal
-    // because it just includes another hotpath function back into python.
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_312_Task_GetStack is not implemented yet");
-    return NULL;
-}
-
 static int
 aiocapi_312_Task_SetName(void* state, PyObject* self, PyObject* name)
 {
@@ -1167,7 +1155,6 @@ new_capsule(mod_state* state)
     capi->Task_GetCoro = aiocapi_312_Task_GetCoro;
     capi->Task_GetName = aiocapi_312_Task_GetName;
     capi->Task_GetConext = aiocapi_312_Task_GetConext;
-    capi->Task_GetStack = aiocapi_312_Task_GetStack;
     capi->Task_SetName = aiocapi_312_Task_SetName;
     capi->Task_Cancel = aiocapi_312_Task_Cancel;
     capi->Task_Cancelling = aiocapi_312_Task_Cancelling;

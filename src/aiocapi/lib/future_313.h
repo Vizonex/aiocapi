@@ -87,6 +87,8 @@ typedef struct {
     PyObject *task_context;
 } TaskObj;
 
+
+
 #define _Future_CAST(op) _Py_CAST(FutureObj*, (op))
 #define _Task_CAST(op) _Py_CAST(TaskObj*, (op))
 
@@ -1030,23 +1032,6 @@ aiocapi_313_Task_GetConext(void* state, PyObject* self)
     RETURN_PYOBJECT_IF_NOT_NULL(task->task_context);
 }
 
-static PyObject*
-aiocapi_313_Task_GetStack(void* state, PyObject* self, int limit)
-{
-    /* TODO(aiocapi): implement Task_GetStack for CPython 3.13
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetStack
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_313_Task_GetStack is not implemented yet");
-    return NULL;
-}
-
 static int
 aiocapi_313_Task_SetName(void* state, PyObject* self, PyObject* name)
 {
@@ -1179,7 +1164,6 @@ new_capsule(mod_state* state)
     capi->Task_GetCoro = aiocapi_313_Task_GetCoro;
     capi->Task_GetName = aiocapi_313_Task_GetName;
     capi->Task_GetConext = aiocapi_313_Task_GetConext;
-    capi->Task_GetStack = aiocapi_313_Task_GetStack;
     capi->Task_SetName = aiocapi_313_Task_SetName;
     capi->Task_Cancel = aiocapi_313_Task_Cancel;
     capi->Task_Cancelling = aiocapi_313_Task_Cancelling;

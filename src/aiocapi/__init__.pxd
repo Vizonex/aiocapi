@@ -88,7 +88,6 @@ Pyx__Aio_Future_GetException(AioCAPI* capi, PyObject* self){
     object Aio_Task_GetName(AioCAPI* capi, object self)
     object Aio_Task_GetCoro(AioCAPI* capi, object self)
     object Aio_Task_GetContext(AioCAPI* capi, object self)
-    object Aio_Task_GetStack(AioCAPI* capi, object self, int limit)
     int Aio_Task_SetName(AioCAPI* capi, object self, object name) except -1
     int Aio_Task_Cancel(AioCAPI* capi, object self, object msg) except -1
     int Aio_Task_Cancelling(AioCAPI* capi, object self) except -1
@@ -178,9 +177,6 @@ cdef inline object Task_GetName(object self):
 
 cdef inline object Task_GetContext(object self):
     return Aio_Task_GetContext(AioAPI, self)
-
-cdef inline object Task_GetStack(object self, int limit):
-    return Aio_Task_GetStack(AioAPI, self, limit)
 
 cdef inline int Task_SetName(object self, object name) except -1: 
     return Aio_Task_SetName(AioAPI, self, name)

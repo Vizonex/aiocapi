@@ -15,7 +15,7 @@ from aiocapi cimport (
     Future_SetException, Future_SetResult,
     import_aiocapi, AioAPI, Task, Task_Cancel, Task_Cancelling, Task_Check,
     Task_CheckExact, Task_GetContext, Task_GetCoro, Task_GetName,
-    Task_GetStack, Task_New, Task_SetName, Task_Uncancel
+    Task_New, Task_SetName, Task_Uncancel
 )
 from asyncio import Task as aio_Task
 # be sure this is in your code otherwise (be in for the segafault festivals)
@@ -94,23 +94,19 @@ cdef class CythonTask(Task):
     
     def get_coro(self):
         return Task_GetCoro(self)
-    
+
     def get_name(self) -> str:
         return Task_GetName(self)
-    
+
     def set_name(self, name: object) -> None:
         Task_SetName(self, name)
-    
-    # GetStack is a Todo
-    # def get_stack(self, *, limit: int | None = None):
-    #     return Task_GetStack(self, limit or 0)
 
     def cancelling(self) -> int:
         return Task_Cancelling(self)
-    
+
     def uncancel(self) -> int:
         return Task_Uncancel(self)
-    
+
 
 
 cdef class HybridTask(Task):
@@ -125,9 +121,6 @@ cdef class HybridTask(Task):
     
     cpdef set_name(self, object name):
         Task_SetName(self, name)
-    
-    # def get_stack(self, *, limit: int | None = None):
-    #     return Task_GetStack(self, limit or 0)
 
     cpdef cancelling(self):
         return Task_Cancelling(self)

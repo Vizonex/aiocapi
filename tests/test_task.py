@@ -1,6 +1,6 @@
 import sys
 from asyncio import tasks
-from unittest import skip
+from unittest import skip, skipIf
 
 from test.test_asyncio.test_tasks import BaseTaskTests
 from test.test_asyncio.utils import TestCase
@@ -41,6 +41,11 @@ class TaskTests(BaseTaskTests):
     @skip("test_proper_refcounts wants a contextvars.context even though it's skipped")
     def test_proper_refcounts(self):
         return super().test_proper_refcounts()
+
+    if sys.version_info[:2] == (3, 10):
+        @skip("Task object is subclassed so names show up different.")
+        def test_task_repr_coro_decorator(self):
+            return super().test_task_repr_coro_decorator()
 
 
 class CythonTaskTests(TaskTests):

@@ -974,20 +974,6 @@ aiocapi_311_Task_GetConext(void* state, PyObject* self)
     return NULL;
 }
 
-static PyObject*
-aiocapi_311_Task_GetStack(void* state, PyObject* self, int limit)
-{
-    PyObject* _limit = PyLong_FromLong((long)limit);
-    if (_limit == NULL){
-        return NULL;
-    }
-    PyObject* ret = PyObject_CallFunctionObjArgs(
-        MOD_STATE_CAST(state)->asyncio_task_get_stack_func, 
-        self, _limit, NULL
-    );
-    Py_DECREF(_limit);
-    return ret;
-}
 
 static int
 aiocapi_311_Task_SetName(void* state, PyObject* self, PyObject* name)
@@ -1170,7 +1156,6 @@ new_capsule(mod_state* state)
     capi->Task_GetCoro = aiocapi_311_Task_GetCoro;
     capi->Task_GetName = aiocapi_311_Task_GetName;
     capi->Task_GetConext = aiocapi_311_Task_GetConext;
-    capi->Task_GetStack = aiocapi_311_Task_GetStack;
     capi->Task_SetName = aiocapi_311_Task_SetName;
     capi->Task_Cancel = aiocapi_311_Task_Cancel;
     capi->Task_Cancelling = aiocapi_311_Task_Cancelling;

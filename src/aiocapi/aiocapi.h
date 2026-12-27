@@ -88,7 +88,6 @@ struct _aio_capi {
     PyObject* (*Task_GetCoro)(void* state, PyObject* self);
     PyObject* (*Task_GetName)(void* state, PyObject* self);
     PyObject* (*Task_GetConext)(void* state, PyObject* self);
-    PyObject* (*Task_GetStack)(void* state, PyObject* self, int limit);
 
     /* Task Setters */
     int (*Task_SetName)(void* state, PyObject* self, PyObject* name);
@@ -241,11 +240,6 @@ Aio_Task_GetName(AioCAPI* capi, PyObject* self){
 static PyObject* 
 Aio_Task_GetContext(AioCAPI* capi, PyObject* self){
     return capi->Task_GetConext(capi->state, self);
-}
-
-static PyObject* 
-Aio_Task_GetStack(AioCAPI* capi, PyObject* self, int limit){
-    return capi->Task_GetStack(capi->state, self, limit);
 }
 
 static int 

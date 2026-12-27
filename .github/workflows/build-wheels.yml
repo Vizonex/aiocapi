@@ -1,17 +1,6 @@
-# NOTE: These build workflows are disabled until 3.9-3.16 are all fully supported.
-
-# Borrowed from pycares & cyares, 
-# this will be the nightly build I've 
-# been talking about adding for the past 2 years, 
-# - Vizonex
-
 name: Build Wheels
 
-on: 
-  pull_request:
-    branches:
-      - main
-
+on: [pull_request]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
