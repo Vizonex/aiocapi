@@ -18,7 +18,6 @@
 
 #include <Python.h>
 
-
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 10)
 #  define CPYTHON_ASYNCIO_310
 #endif
@@ -41,20 +40,7 @@ extern "C" {
  // XXX: Compiler doesn't know where to find this function so will
 // simply try overriding it, Just redefine them to be exposed verbaitum
 
-#if PY_VERSION_HEX < 0x030B0000
-
-/* Minimal definition of the 3.10 layout (only what we need) */
-typedef struct _err_stackitem {
-    PyObject *exc_type;
-    PyObject *exc_value;
-    PyObject *exc_traceback;
-    struct _err_stackitem *previous_item;
-} _PyErr_StackItem;
-
-/* The real function lives in libpython */
 PyAPI_FUNC(void) _PyErr_ChainStackItem(_PyErr_StackItem *exc_info);
-
-#endif
 
 typedef enum {
     STATE_PENDING,
@@ -98,8 +84,11 @@ typedef struct {
     PyObject* task_weakreflist;
     _PyErr_StackItem task_cancelled_exc_state;
     PyObject *task_fut_waiter;
-    PyObject *task_coro;
-    PyObject *task_name;
+    // PyObject *task_coro;
+    // PyObject *task_name;
+    // XXX: These fields are somehow flipped (No clue why...)
+    PyObject* task_name;
+    PyObject* task_coro;
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;
@@ -405,9 +394,6 @@ future_set_cancelled_error(void *state, FutureObj *fut)
 static int
 future_get_result(void* state, FutureObj *fut, PyObject **result)
 {
-    /* set as NULL until found. */
-    *result = NULL;
-  
     if (fut->fut_state == STATE_CANCELLED) {
         future_set_cancelled_error(state, fut);
         return -1;
@@ -432,7 +418,6 @@ future_get_result(void* state, FutureObj *fut, PyObject **result)
         Py_CLEAR(fut->fut_exception_tb);
         return 1;
     }
-
     Py_INCREF(fut->fut_result);
     *result = fut->fut_result;
     return 0;
@@ -768,6 +753,7 @@ task_cancel(void* state, TaskObj *self, PyObject *msg)
 
 
 
+
 /***************************************************************************
  * Capsule function implementations                                        *
  ***************************************************************************/
@@ -797,6 +783,7 @@ aiocapi_310_Future_SetResult(void* state, PyObject* self, PyObject* result)
         return -1;
     }
     FutureObj* fut = _Future_CAST(self);
+    ENSURE_FUTURE_ALIVE(state, fut, -1);
     return future_set_result(state, fut, result);
 }
 
@@ -807,6 +794,7 @@ aiocapi_310_Future_SetException(void* state, PyObject* self, PyObject* exc)
         return -1;
     }
     FutureObj* fut = _Future_CAST(self);
+    ENSURE_FUTURE_ALIVE(state, fut, -1);
     return future_set_exception(state, fut, exc);
 }
 
@@ -826,6 +814,7 @@ aiocapi_310_Future_Cancel(void* state, PyObject* self, PyObject* msg)
         return -1;
     }
     FutureObj* fut = _Future_CAST(self);
+    ENSURE_FUTURE_ALIVE(state, fut, -1);
     return future_cancel(state, fut, msg);
 }
 
@@ -919,25 +908,67 @@ aiocapi_310_Future_GetResult(void* state, PyObject* self, PyObject** result)
     if (future_tp_check(state, self) < 0){
         return -1;
     }
-    return future_get_result(state, _Future_CAST(self), result);
+    if (!future_is_alive(_Future_CAST(self))) {
+        PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError,
+                        "Future object is not initialized.");
+        *result = NULL;
+        return -1;
+    }
+    /* Hold onto this as an underscored variable because 
+       it could be an exception */
+    PyObject* _result;
+    int res = future_get_result(state, _Future_CAST(self), &_result);
+
+    if (res == -1){
+        *result = NULL;
+        return -1;
+    }
+    if (res == 0){
+        *result = _result;
+        return 0;
+    }
+    // set result to NULL and raise obtained exception.
+    PyErr_SetObject(PyExceptionInstance_Class(_result), _result);
+    Py_DECREF(_result);
+    *result = NULL;
+    return -1;
 }
 
 static int
 aiocapi_310_Future_GetException(void* state, PyObject* self, PyObject** exception)
 {
-    /* TODO(aiocapi): implement Future_GetException for CPython 3.10
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Future_GetException
-     */
     if (future_tp_check(state, self) < 0){
         return -1;
     }
-    return future_exception(state, _Future_CAST(self), exception);
+
+    FutureObj* fut = _Future_CAST(self);
+
+    if (!future_is_alive(fut)) {
+        PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError,
+                        "Future object is not initialized.");
+        *exception = NULL;
+        return -1;
+
+    }
+
+    if (fut->fut_state == STATE_CANCELLED) {
+        future_set_cancelled_error(state, fut);
+        *exception = NULL;
+        return -1;
+    }
+
+    if (fut->fut_state != STATE_FINISHED) {
+        PyErr_SetString(MOD_STATE_CAST(state)->InvalidStateError, "Exception is not set.");
+        return -1;
+    }
+
+    if (fut->fut_exception != NULL) {
+        fut->fut_log_tb = 0;
+        Py_INCREF(fut->fut_exception);
+        *exception = fut->fut_exception;
+        return 1;
+    }
+    return 0;
 }
 
 static PyObject*
@@ -973,7 +1004,8 @@ aiocapi_310_Task_GetCoro(void* state, PyObject* self)
         return NULL;
     }
     TaskObj* task = _Task_CAST(self);
-    RETURN_PYOBJECT_IF_NOT_NULL(task->task_coro); 
+    Py_XINCREF(task->task_coro);
+    return task->task_coro;
 }
 
 static PyObject*
@@ -992,7 +1024,12 @@ aiocapi_310_Task_GetName(void* state, PyObject* self)
         return NULL;
     }
     TaskObj* task = _Task_CAST(self);
-    RETURN_PYOBJECT_IF_NOT_NULL(task->task_name);
+
+    if (task->task_name) {
+        Py_INCREF(task->task_name);
+        return task->task_name;
+    }
+    Py_RETURN_NONE;
 }
 
 static PyObject*

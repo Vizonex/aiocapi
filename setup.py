@@ -1,10 +1,11 @@
 import os
 from importlib.util import find_spec
+from pathlib import Path
+from shutil import rmtree
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
-from pathlib import Path
-from shutil import rmtree
+
 
 def package_exists(module: str) -> None:
     """Checks to see if a package exists without needing to import or execute it's code.

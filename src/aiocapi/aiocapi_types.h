@@ -115,42 +115,46 @@ typedef enum fut_state {
 /* structs */
 typedef struct PyFutureObject {
     PyObject_HEAD
-    PyObject* fut_loop;
-    PyObject* fut_callback0;
+    PyObject *fut_loop;
+    PyObject *fut_callback0;
     PyObject *fut_context0;
-    PyObject* fut_callbacks;
-    PyObject* fut_exception;
-    PyObject* fut_exception_tb;
-    PyObject* fut_result;
-    PyObject* fut_source_tb;
-    PyObject* fut_cancel_msg;
-    fut_state fut_state;
-    int fut_log_tb;
-    int fut_log_blocking;
-    PyObject* dict;
-    PyObject* fut_weakreflist;
+    PyObject *fut_callbacks;
+    PyObject *fut_exception;
+    PyObject *fut_exception_tb;
+    PyObject *fut_result;
+    PyObject *fut_source_tb;
+    PyObject *fut_cancel_msg;
+    fut_state fut_state; 
+    int fut_log_tb; 
+    int fut_blocking;
+    PyObject *dict;
+    PyObject *fut_weakreflist;
     _PyErr_StackItem fut_cancelled_exc_state;
 } PyFutureObject;
 
 typedef struct PyTaskObject {
     PyObject_HEAD
-    PyObject* task_loop;
-    PyObject* task_callback0;
-    PyObject* task_callbacks;
-    PyObject* task_exception;
-    PyObject* task_exception_tb;
-    PyObject* task_result;
-    PyObject* task_source_tb;
-    PyObject* task_cancel_msg;
-    fut_state task_state;
-    int task_log_tb;
-    int task_log_blocking;
-    PyObject* dict;
-    PyObject* task_weakreflist;
+    PyObject *task_loop; 
+    PyObject *task_callback0;
+    PyObject *task_context0;
+    PyObject *task_callbacks;
+    PyObject *task_exception;
+    PyObject *task_exception_tb;
+    PyObject *task_result;
+    PyObject *task_source_tb;
+    PyObject *task_cancel_msg; 
+    fut_state task_state; 
+    int task_log_tb; 
+    int task_blocking;
+    PyObject *dict;
+    PyObject *task_weakreflist; 
     _PyErr_StackItem task_cancelled_exc_state;
     PyObject *task_fut_waiter;
-    PyObject *task_coro;
-    PyObject *task_name;
+    // PyObject *task_coro;
+    // PyObject *task_name;
+    // XXX: These fields are somehow flipped vs 3.11 (No clue why...)
+    PyObject* task_name;
+    PyObject* task_coro;
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;

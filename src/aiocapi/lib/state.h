@@ -27,6 +27,9 @@ typedef struct {
     PyObject* context_kwname;
     PyObject* call_soon_name;
     PyObject* cancel_name;
+    /* Not linked to actual task_name_counter but should get the job done
+    for some early releases. */
+    uint64_t task_name_counter;
 } mod_state;
 
 // reference to the coming soon C module.
@@ -39,6 +42,8 @@ get_mod_state(PyObject* mod)
     assert(state != NULL);
     return state;
 }
+
+
 
 
 // Rather than trying to hop around multiple C Files,
@@ -73,6 +78,8 @@ mod_state* mod_state_init(PyObject* module){
     if (state->cancel_name == NULL){
         return NULL;
     }
+
+    
 
 /* Some Macros originate from (_asynciomodule.c) provided for syncing
  * data, objects and types. 
@@ -133,11 +140,6 @@ mod_state* mod_state_init(PyObject* module){
     SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
     SET_MOD_ATTR(CancelledError, "CancelledError")
 
-    /* TODO: Remove _task_get_stack */
-    WITH_MOD("asyncio.base_tasks")
-    SET_MOD_ATTR(asyncio_task_get_stack_func, "_task_get_stack");
-
-    
     WITH_MOD("asyncio.coroutines")
     SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine")
 

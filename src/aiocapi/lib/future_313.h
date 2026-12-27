@@ -87,6 +87,8 @@ typedef struct {
     PyObject *task_context;
 } TaskObj;
 
+
+
 #define _Future_CAST(op) _Py_CAST(FutureObj*, (op))
 #define _Task_CAST(op) _Py_CAST(TaskObj*, (op))
 
@@ -1179,7 +1181,6 @@ new_capsule(mod_state* state)
     capi->Task_GetCoro = aiocapi_313_Task_GetCoro;
     capi->Task_GetName = aiocapi_313_Task_GetName;
     capi->Task_GetConext = aiocapi_313_Task_GetConext;
-    capi->Task_GetStack = aiocapi_313_Task_GetStack;
     capi->Task_SetName = aiocapi_313_Task_SetName;
     capi->Task_Cancel = aiocapi_313_Task_Cancel;
     capi->Task_Cancelling = aiocapi_313_Task_Cancelling;

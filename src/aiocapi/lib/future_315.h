@@ -1184,24 +1184,6 @@ aiocapi_315_Task_GetConext(void* state, PyObject* self)
     return task_get_context(_Task_CAST(self));
 }
 
-// Removal is coming for this function in a later update.
-static PyObject*
-aiocapi_315_Task_GetStack(void* state, PyObject* self, int limit)
-{
-    /* TODO(aiocapi): implement Task_GetStack for CPython 3.15
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_GetStack
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_315_Task_GetStack is not implemented yet");
-    return NULL;
-}
-
 static int
 aiocapi_315_Task_SetName(void* state, PyObject* self, PyObject* name)
 {
@@ -1335,7 +1317,6 @@ new_capsule(mod_state* state)
     capi->Task_GetCoro = aiocapi_315_Task_GetCoro;
     capi->Task_GetName = aiocapi_315_Task_GetName;
     capi->Task_GetConext = aiocapi_315_Task_GetConext;
-    capi->Task_GetStack = aiocapi_315_Task_GetStack;
     capi->Task_SetName = aiocapi_315_Task_SetName;
     capi->Task_Cancel = aiocapi_315_Task_Cancel;
     capi->Task_Cancelling = aiocapi_315_Task_Cancelling;

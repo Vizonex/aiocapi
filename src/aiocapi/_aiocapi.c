@@ -67,6 +67,12 @@ module_exec(PyObject* mod)
     if (state == NULL){
         return -1;
     }
+
+    /* One extra thing to add which is for vectorcalls only */
+
+    
+
+
     PyObject* capsule = new_capsule(state);
     if (capsule == NULL) {
         return -1;

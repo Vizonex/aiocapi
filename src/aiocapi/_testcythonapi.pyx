@@ -94,23 +94,19 @@ cdef class CythonTask(Task):
     
     def get_coro(self):
         return Task_GetCoro(self)
-    
+
     def get_name(self) -> str:
         return Task_GetName(self)
-    
+
     def set_name(self, name: object) -> None:
         Task_SetName(self, name)
-    
-    # GetStack is a Todo
-    # def get_stack(self, *, limit: int | None = None):
-    #     return Task_GetStack(self, limit or 0)
 
     def cancelling(self) -> int:
         return Task_Cancelling(self)
-    
+
     def uncancel(self) -> int:
         return Task_Uncancel(self)
-    
+
 
 
 cdef class HybridTask(Task):
@@ -125,9 +121,6 @@ cdef class HybridTask(Task):
     
     cpdef set_name(self, object name):
         Task_SetName(self, name)
-    
-    # def get_stack(self, *, limit: int | None = None):
-    #     return Task_GetStack(self, limit or 0)
 
     cpdef cancelling(self):
         return Task_Cancelling(self)
