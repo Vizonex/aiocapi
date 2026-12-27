@@ -1,4 +1,5 @@
 name: Test
+
 on:
   push:
     branches:
@@ -12,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 
+
 jobs:
   build:
     name: Test on ${{ matrix.os }} / Python ${{ matrix.python-version }}
@@ -20,12 +22,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, windows-11-arm, macos-latest]
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t']
+        python-version: ['3.10', '3.11', "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
         exclude:
-          - os: windows-11-arm # -_- 3.14t is currently giving us the middle finger.
-            python-version: '3.14t'
-          - os: windows-11-arm
+          - os: windows-11-arm  # setup-python action only supports 3.11+
             python-version: '3.10'
+
+          - os: windows-11-arm  # setup-python action only supports 3.14 on windows-11-arm
+            python-version: '3.14t'
+        
     steps:
     - uses: actions/checkout@v7
       with:
@@ -35,34 +39,28 @@ jobs:
       with:
         check-latest: true
         python-version: ${{ matrix.python-version }}
-    - name: Setup UV
+    
+    - name: ⚙️ Setup UV 
       uses: astral-sh/setup-uv@v7
-    - name: Build package
-      run: uv sync
-    - name: Install Pytest
-      run: uv pip install -r requirements/test.txt
+    
+    - name: 🛠️ Build AioCAPI
+      run: uv sync --extra test
+
     - name: Run PyTests
       env:
         COLOR: yes
         PIP_USER: 1
-      run: uv run pytest tests
+      run: uv run pytest tests -vv
       shell: bash
 
-  # Allow dependabot to run a after all tests have passed through.
-  # This will enable lazy merging.
   dependabot:
+    needs: [build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       pull-requests: write
       contents: write
-    needs: [build]
-    runs-on: ubuntu-latest
-    if: ${{ github.actor == 'dependabot[bot]' }}
     steps:
-      - name: Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3.1.0
-        with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
       - name: Enable auto-merge for Dependabot PRs
         run: gh pr merge --auto --squash "$PR_URL"
         env:
