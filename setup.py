@@ -107,6 +107,7 @@ extensions = [
     Extension(
         "aiocapi._testcythonapi",
         ["src/aiocapi/_testcythonapi.pyx"],
+        define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")]
     ),
     Extension(
         "aiocapi._aiocapi",
@@ -119,4 +120,5 @@ if __name__ == "__main__":
     setup(
         ext_modules=extensions,
         cmdclass={"build_ext": aiocapi_build_ext},
+    
     )
