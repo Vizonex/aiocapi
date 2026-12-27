@@ -36,8 +36,28 @@ extern "C" {
  * Cython defaults to static types. Setting CYTHON_USE_TYPE_SPECS=1
  * tells Cython to generate heap types instead, which is required
  * for correct inheritance and to avoid segfaults on 3.12+.
+ *
+ * To enable this (highly experimental) tech use 
+ * define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")]
+ * when compiling your projects. 
+ * 
+ * Enabling the following enables the following to co-exist
+ * 
+ * cimport aiocapi
+ * aiocapi.import_aiocapi()
+ * 
+ * cdef class MyFuture(aiocapi.Future):
+ *     ...
  */
+
+#ifdef AIOCAPI_ENABLE_CDEF_EXTENSIONS
+#ifdef _MSC_VER
+  #pragma message ( "AIOCAPI_ENABLE_CDEF_EXTENSIONS is highly experimental. The Cython mainters have yet to acknowlege some missing parts that the compiler makes so use at your own risk!!!") 
+#else
+#warning "AIOCAPI_ENABLE_CDEF_EXTENSIONS is highly experimental. The Cython mainters have yet to acknowlege some missing parts that the compiler makes so use at your own risk!!!"
+#endif
 #define CYTHON_USE_TYPE_SPECS 1
+#endif
 
 #define AIOCAPI_ASYNCIO_MINIMAL_SUPPORTED_VERSION 9
 #define AIOCAPI_ASYNCIO_NEWEST_SUPPORTED_VERSION 16
