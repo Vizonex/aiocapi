@@ -24,7 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install cibuildwheel
-        run: pipx install cibuildwheel
+        run: python -m pip install --group wheels
+
       - id: set-matrix
         run: |
           MATRIX=$(
