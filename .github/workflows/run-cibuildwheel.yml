@@ -17,7 +17,7 @@ jobs:
     # Create a matrix of all architectures & versions to build.
     # This enables the next step to run cibuildwheel in parallel.
     # From https://iscinumpy.dev/post/cibuildwheel-2-10-0/#only-210
-    name: 📀 Generate wheels matrix
+    name: Generate wheels matrix
     runs-on: ubuntu-latest
     outputs:
       include: ${{ steps.set-matrix.outputs.include }}
@@ -64,7 +64,7 @@ jobs:
         if: ${{ inputs.prerelease-pythons }}
         run: echo "CIBW_ENABLE=cpython-prerelease" >> $GITHUB_ENV
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.4.0
+        uses: pypa/cibuildwheel@v4.3.5
         with:
           only: ${{ matrix.only }}
           output-dir: dist
