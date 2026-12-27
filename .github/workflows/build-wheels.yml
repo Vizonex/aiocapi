@@ -1,5 +1,3 @@
-# Borrowed from pycares, I will change workflow if we need to adapt to using cython - Vizonex
-
 name: Build Wheels
 
 on: [pull_request]
