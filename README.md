@@ -92,9 +92,5 @@ setup(
 - `3.9` support is in the __I'll think about it state__ since
     `3.9` is being phased out and uvloop has yet to catch up and drop `3.9` support in favor of `3.10` for now if aiocapi is added immediately the `cherry-picker` going to be looked at if any changes are to be attempted for uvloop unless otherwise. `aiocapi` is planned for experiementation with `uvloop` regaurdless as it has lead to this project in the first place. Only reason `3.10` was added was because of uvloop still providing support for it.
 
-- `Task_New` is going to be a bit confusing since we're limited
-    to VectorCalls since we don't have direct access to task counters and stuff, it would require a bit of uneasy setups to work correctly so for now this feature is left dormant.
-
-
 
 
