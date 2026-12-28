@@ -21,8 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # NOTE: macos-latest is under problems at the moment.
-        os: [ubuntu-latest, windows-latest, windows-11-arm, macos-26]
+        # NOTE: macos-latest & macos-26 are having shortage problems at the moment.
+        # when github finally gets back up to speed will add those tests back in.
+        os: [ubuntu-latest, windows-latest, windows-11-arm]
         python-version: ['3.10', '3.11', "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"]
         exclude:
           - os: windows-11-arm  # setup-python action only supports 3.11+
