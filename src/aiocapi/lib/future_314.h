@@ -1135,7 +1135,7 @@ aiocapi_314_Task_New(void* state, PyObject* coro, PyObject* loop, PyObject* name
     Py_ssize_t nargs = 0;
     PyObject* kwnames = PyDict_New();
     if (kwnames == NULL){
-        return -1;
+        return NULL;
     }
 
     // Macros that take care of the messy logic.
