@@ -234,6 +234,7 @@ def render_capi_table(slots: list[CapsuleSlot], version: int) -> str:
     return "\n".join(lines)
 
 
+
 HEADER_TEMPLATE = Template(
     """\
 #ifndef __FUTURE_3{{version}}_H__
@@ -773,9 +774,16 @@ def install_tests(
 
     rich.print(f"[green]+[/] installed test package -> {dest}")
 
+
+
+
 # TODO (Vizonex): Command that removes common mistakes that sometimes 
 # take hours before they are uncovered. Examples: MOD_STATE_CAST(self) 
 # where self instead of the module state is recast.
+
+
+
+
 
 if __name__ == "__main__":
     app()

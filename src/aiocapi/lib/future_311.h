@@ -861,84 +861,20 @@ aiocapi_311_Future_GetException(void* state, PyObject* self, PyObject** exceptio
 static PyObject*
 aiocapi_311_Task_New(void* state, PyObject* coro, PyObject* loop, PyObject* name, PyObject* context, int eager_start)
 {
-    /* TODO(aiocapi): implement Task_New for CPython 3.11
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_New
-     */
-
-    // XXX: eager_start is omitted with no error raised
-    // This is unlike the PEP draft written for a simillar implementation.
-    // It's a better decision to just to ignore configurations for multiple 
-    // version use-cases.
-
-    // TODO: We could probably get away with copying _asyncio_Task___init___impl
-    // if something faster is requested.
-
-
-    // give task the memory (Task.__new__)
-    PyObject* self = task_tp_alloc(state);
-    if (self == NULL){
-        return NULL;
+    PyObject* args[1];
+    Py_ssize_t nargs = 0;
+    PyObject* kwnames = PyDict_New();
+    if (kwnames == NULL){
+        return -1;
     }
 
-    /* Pack arguments letting Task.__init__ do the work is safer 
-       than not letting it have anything at all. */
-    PyObject* args = PyTuple_Pack(1, coro);
-    if (args == NULL){
-        Py_DECREF(self);
-        return NULL;
-    }
-
-    PyObject* kwds = PyDict_New();
-    if (kwds == NULL){
-        Py_DECREF(kwds);
-        return NULL;
-    } 
-
-    /* Build keyword arguments
-        NOTE: Cython can set these up with None 
-            passed and it will still continue to 
-            work however will ensure Py_None is 
-            also checked as a performance boost
-            until a full _asyncio_Task___init___impl 
-            is added in.
-    */
-    if ((loop != NULL) && (loop != Py_None)){
-        if (PyDict_SetItemString(kwds, "loop", loop) < 0){
-            goto fail;
-        }
-    }
-
-    if ((name != NULL) && (name != Py_None)){
-        if (PyDict_SetItemString(kwds, "name", name) < 0){
-            goto fail;
-        }
-    }
-
-    if ((context != NULL) && (context != Py_None)){
-        if (PyDict_SetItemString(kwds, "context", name) < 0){
-            goto fail;
-        }
-    }
-
-    PyTypeObject* tp = MOD_STATE_CAST(state)->TaskType;
-
-    if (tp->tp_init(self, args, kwds) < 0){
-        goto fail;
-    }
-    Py_DECREF(args);
-    Py_DECREF(kwds);
-    return self;
-fail:
-    Py_DECREF(self);
-    Py_DECREF(args);
-    Py_DECREF(kwds);
-    return NULL;
+    // Macros that take care of the messy logic.
+    ADD_PY_ARRAY_ARG(args, nargs, coro);
+    ADD_PY_DICT_ARG(loop, kwnames, state);
+    ADD_PY_DICT_ARG(name, kwnames, state);
+    ADD_PY_DICT_ARG(context, kwnames, state);
+    
+    return task_tp_new(state, nargs, args, kwnames);
 }
 
 static PyObject*

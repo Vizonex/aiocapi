@@ -97,11 +97,6 @@ typedef struct {
 #define _Future_CAST(op) _Py_CAST(FutureObj*, (op))
 #define _Task_CAST(op) _Py_CAST(TaskObj*, (op))
 
-
-
-
-
-
 /***************************************************************************
  * Borrowed asyncio function implementations                               *
  ***************************************************************************/
@@ -974,18 +969,18 @@ aiocapi_310_Future_GetException(void* state, PyObject* self, PyObject** exceptio
 static PyObject*
 aiocapi_310_Task_New(void* state, PyObject* coro, PyObject* loop, PyObject* name, PyObject* context, int eager_start)
 {
-    /* TODO(aiocapi): implement Task_New for CPython 3.10
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_New
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_310_Task_New is not implemented yet");
-    return NULL;
+    PyObject* args[1];
+    Py_ssize_t nargs = 0;
+    PyObject* kwnames = PyDict_New();
+    if (kwnames == NULL){
+        return -1;
+    }
+
+    // Macros that take care of the messy logic.
+    ADD_PY_ARRAY_ARG(args, nargs, coro);
+    ADD_PY_DICT_ARG(loop, kwnames, state);
+    ADD_PY_DICT_ARG(name, kwnames, state);
+    return task_tp_new(state, nargs, args, kwnames);
 }
 
 static PyObject*

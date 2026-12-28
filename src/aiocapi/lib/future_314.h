@@ -1131,18 +1131,28 @@ aiocapi_314_Future_GetException(void* state, PyObject* self, PyObject** exceptio
 static PyObject*
 aiocapi_314_Task_New(void* state, PyObject* coro, PyObject* loop, PyObject* name, PyObject* context, int eager_start)
 {
-    /* TODO(aiocapi): implement Task_New for CPython 3.14
-     *
-     * Preferred order:
-     *   1) direct field access on FutureObj/TaskObj when safe (getters/state)
-     *   2) Python method fallback for tricky mutators (set_result, callbacks)
-     *   3) full re-implementation once behaviour matches tests
-     *
-     * Capsule slot: AioCAPI.Task_New
-     */
-    PyErr_SetString(PyExc_NotImplementedError,
-                    "aiocapi_314_Task_New is not implemented yet");
-    return NULL;
+    PyObject* args[1];
+    Py_ssize_t nargs = 0;
+    PyObject* kwnames = PyDict_New();
+    if (kwnames == NULL){
+        return -1;
+    }
+
+    // Macros that take care of the messy logic.
+    ADD_PY_ARRAY_ARG(args, nargs, coro);
+    ADD_PY_DICT_ARG(loop, kwnames, state);
+    ADD_PY_DICT_ARG(name, kwnames, state);
+    ADD_PY_DICT_ARG(context, kwnames, state);
+    PyObject* eagar_start_obj = PyBool_FromLong(eager_start);
+    if (eagar_start_obj == NULL){
+        Py_DECREF(kwnames);
+        return NULL;
+    }
+    if (PyDict_SetItem(kwnames, MOD_STATE_CAST(state)->task_eager_start_kw, eagar_start_obj) < 0){
+        Py_DECREF(kwnames);
+        return NULL;
+    }
+    return task_tp_new(state, nargs, args, kwnames);
 }
 
 static PyObject*

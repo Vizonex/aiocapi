@@ -35,6 +35,12 @@ aiocapi_module_clear(PyObject* self){
     Py_CLEAR(state->context_kwname);
     Py_CLEAR(state->call_soon_name);
     Py_CLEAR(state->cancel_name);
+
+#define TASK_KW_NAME_CLEAR(NAME) \
+    Py_CLEAR(state->task_##NAME##_kw);
+TASK_KW_NAME(TASK_KW_NAME_CLEAR);
+#undef TASK_KW_NAME_CLEAR
+
     return 0;
 }
 
@@ -56,7 +62,10 @@ aiocapi_module_traverse(PyObject* self, visitproc visit, void* arg){
     Py_VISIT(state->context_kwname);
     Py_VISIT(state->call_soon_name);
     Py_VISIT(state->cancel_name);
-
+#define TASK_KW_NAME_VISIT(NAME) \
+    Py_VISIT(state->task_##NAME##_kw);
+TASK_KW_NAME(TASK_KW_NAME_VISIT);
+#undef TASK_KW_NAME_VISIT
     return 0;
 }
 
@@ -67,12 +76,6 @@ module_exec(PyObject* mod)
     if (state == NULL){
         return -1;
     }
-
-    /* One extra thing to add which is for vectorcalls only */
-
-    
-
-
     PyObject* capsule = new_capsule(state);
     if (capsule == NULL) {
         return -1;

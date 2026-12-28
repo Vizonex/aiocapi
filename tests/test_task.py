@@ -1,10 +1,14 @@
+import faulthandler
 import sys
+import unittest
 from asyncio import tasks
-from unittest import skip, skipIf
+from unittest import skip
 
 from test.test_asyncio.test_tasks import BaseTaskTests
 from test.test_asyncio.utils import TestCase
 
+from aiocapi import Future as CFuture
+from aiocapi import Task as CTask
 from aiocapi._testcythonapi import (
     CythonFuture,
     CythonTask,
@@ -12,6 +16,7 @@ from aiocapi._testcythonapi import (
     HybridTask,
     ModifiedCythonFuture,
     ModifiedCythonTask,
+    default_task_factory,
 )
 
 # __repr__ is intentionally skipped it's not required.
@@ -47,6 +52,12 @@ class TaskTests(BaseTaskTests):
         def test_task_repr_coro_decorator(self):
             return super().test_task_repr_coro_decorator()
 
+class TestTaskNew(TaskTests, TestCase):
+    # XXX: to prevent confusion we named a _asyncio.Task a CTask
+    Task = CTask
+    Future = CFuture
+    def new_task(self, loop, coro, name='TestTask', context=None, eager_start=False):
+        return default_task_factory(coro, loop=loop, name=name, context=context, eager_start=eager_start)
 
 class CythonTaskTests(TaskTests):
     Task = CythonTask
@@ -70,3 +81,9 @@ class TestHybridTaskTests(HybridTaskTests, TestCase):
 
 class TestModifiedTaskTests(ModifiedTaskTests, TestCase):
     Future = ModifiedCythonFuture
+
+
+if __name__ == "__main__":
+    # Enable if were diagnosing a problem...
+    faulthandler.enable()
+    unittest.main()
