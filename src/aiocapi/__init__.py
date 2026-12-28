@@ -20,7 +20,7 @@ __version__ = "0.1.1"
 
 # We import duplicates of asyncio purely for validation purposes.
 # really you just need get_include if your dealing with 
-# compiations.
+# compilations.
 __all__ = (
     "CancelledError",
     "Future",
