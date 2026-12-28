@@ -47,3 +47,6 @@ class ModifiedCythonTask(CythonTask):
 
 # don't forget Future_New (important for code coverage)
 def default_future_factory(loop=None) -> Future[Any]:...
+# Task factory for Task_New coverage
+def default_task_factory(coro, *, loop=None, name=None, context=None, eager_start=False) -> Task[Any]:...
+

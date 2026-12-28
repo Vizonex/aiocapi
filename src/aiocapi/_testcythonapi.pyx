@@ -224,3 +224,6 @@ cdef class ModifiedCythonTask(CythonTask):
 
 def default_future_factory(*, loop=None):
     return Future_New(loop)
+
+def default_task_factory(coro, *, loop=None, name=None, context=None, eager_start=False):
+    return Task_New(coro, loop, name, context, eager_start)

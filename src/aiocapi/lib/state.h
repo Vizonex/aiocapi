@@ -10,6 +10,13 @@ extern "C" {
 #include "pythoncapi_compat.h"
 
 
+#define TASK_KW_NAME(XX) \
+    XX(loop) \
+    XX(name) \
+    XX(context) \
+    XX(eager_start) \
+
+
 
 typedef struct {
     PyTypeObject* FutureType;
@@ -27,9 +34,13 @@ typedef struct {
     PyObject* context_kwname;
     PyObject* call_soon_name;
     PyObject* cancel_name;
-    /* Not linked to actual task_name_counter but should get the job done
-    for some early releases. */
-    uint64_t task_name_counter;
+    
+    // names to add to different keyword arguments for each
+    // task vectorcall (helps keep things relatively dynamic each time).
+#define DEFINE_TASK_KW(NAME) \
+    PyObject* task_##NAME##_kw;
+    TASK_KW_NAME(DEFINE_TASK_KW)
+#undef DEFINE_TASK_KW
 } mod_state;
 
 // reference to the coming soon C module.
@@ -79,7 +90,14 @@ mod_state* mod_state_init(PyObject* module){
         return NULL;
     }
 
-    
+#define ADD_INTERNAL_TASK_KW_NAME(NAME) \
+    state->task_##NAME##_kw = PyUnicode_InternFromString( #NAME ); \
+    if (state->task_##NAME##_kw == NULL){ \
+        return NULL; \
+    }
+    TASK_KW_NAME(ADD_INTERNAL_TASK_KW_NAME);
+
+#undef ADD_INTERNAL_TASK_KW_NAME
 
 /* Some Macros originate from (_asynciomodule.c) provided for syncing
  * data, objects and types. 
@@ -196,6 +214,27 @@ Marcos. Used primarly for 3.14 to remain accurate with locking assertions.
     Py_RETURN_NONE
 
 
+/* Used for quickly setting up ready-to-use vectorcalls.
+   (that includes keyword arguments) 
+*/
+#define ADD_PY_ARRAY_ARG(arg, nargs, obj) \
+    arg[nargs] = obj; nargs++
+
+#define ADD_PY_DICT_ARG(NAME, KWNAMES, STATE) \
+    if (NAME != NULL){\
+        if (PyDict_SetItem(KWNAMES, MOD_STATE_CAST(STATE)->task_##NAME##_kw, NAME) < 0){\
+            Py_DECREF(KWNAMES);\
+            return NULL;\
+        }\
+    }
+
+// Coming soon when direct vectorcalls are figured out.
+// #define ADD_DYNAMIC_ARG(NAME, state, args, nargs, kw_list, nkwargs) \
+//     if (NAME != NULL){ \
+//         ADD_PY_ARRAY_ARG(args, nargs, NAME);\
+//         ADD_PY_ARRAY_ARG(kw_list, nkwargs, MOD_STATE_CAST(state)->task_##NAME##_kw);\
+//     }
+
 /* Future and Task types that can be implemented accross the board. */
 
 /* Futures */
@@ -260,6 +299,23 @@ int task_tp_check(void* state, PyObject* self){
     }
     return 0;
 }
+
+static PyObject* task_tp_new(
+    void* state, 
+    Py_ssize_t nargs,
+    PyObject *const *args,
+    PyObject* kwds
+){
+    PyObject* ret = PyObject_VectorcallDict(
+        (_PyObject_CAST(MOD_STATE_CAST(state)->TaskType)),
+        args,
+        nargs,
+        kwds
+    );
+    /* free our keywords here, it's lazier this way... */
+    Py_DECREF(kwds);
+    return ret;
+};
 
 
 
