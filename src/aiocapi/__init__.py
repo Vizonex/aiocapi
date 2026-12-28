@@ -16,7 +16,7 @@ from ._aiocapi import (
     iscoroutine,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 # We import duplicates of asyncio purely for validation purposes.
 # really you just need get_include if your dealing with 

@@ -4,7 +4,7 @@ cdef extern from "aiocapi.h":
     """
 static AioCAPI* Pyx_AioAPI = NULL;
 
-static int import_aiocapi(){
+static int Pyx___import_aiocapi(){
     Pyx_AioAPI = Aio_GetCAPI();
     if (Pyx_AioAPI == NULL){
         return -1;
@@ -19,7 +19,7 @@ static int import_aiocapi(){
     # compilation. 
     AioCAPI* AioAPI "Pyx_AioAPI"
     AioCAPI* Aio_GetCAPI() except NULL
-    int import_aiocapi() except -1
+    int import_aiocapi "Pyx___import_aiocapi" () except -1
 
 
 
