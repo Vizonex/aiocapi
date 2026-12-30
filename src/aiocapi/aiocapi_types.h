@@ -132,12 +132,6 @@ typedef enum fut_state {
     STATE_FINISHED = 2,
 } fut_state;
 
-typedef enum {
-    STATE_PENDING,
-    STATE_CANCELLED,
-    STATE_FINISHED
-} fut_state;
-
 #define FutureObj_HEAD(prefix)                                              \
     PyObject_HEAD                                                           \
     PyObject *prefix##_loop;                                                \
@@ -169,6 +163,8 @@ typedef struct PyTaskObject {
     int task_must_cancel;
     int task_log_destroy_pending;
 } PyTaskObject;
+
+#undef FutureObj_HEAD
 
 #endif /* 3.10 */
 
