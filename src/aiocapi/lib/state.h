@@ -15,6 +15,7 @@ extern "C" {
     XX(name) \
     XX(context) \
     XX(eager_start) \
+    XX(get_debug)
 
 
 
@@ -29,14 +30,22 @@ typedef struct {
     PyObject* CancelledError;
 
     PyObject* iscoroutine_typecache;
+    PyObject* asyncio_get_event_loop;
     PyObject* asyncio_iscoroutine_func; 
     /* Python fallback for loop.call_soon hooks coming in a later update. */
     PyObject* context_kwname;
     PyObject* call_soon_name;
     PyObject* cancel_name;
+
+
+    /* traceback.extract_stack */
+    PyObject* traceback_extract_stack;
+ 
     
     // names to add to different keyword arguments for each
     // task vectorcall (helps keep things relatively dynamic each time).
+
+    // TODO: Rename Task_names to intern_##NAME##_kw strings.
 #define DEFINE_TASK_KW(NAME) \
     PyObject* task_##NAME##_kw;
     TASK_KW_NAME(DEFINE_TASK_KW)
@@ -153,6 +162,11 @@ mod_state* mod_state_init(PyObject* module){
     SET_TYPE(FutureType, "Future")
     SET_TYPE(TaskType, "Task")
 
+    /* TODO: Try to improve get_event_loop in a later update maybe we could
+    consider giving it it's own C-API slot. Throw an issue on github if you 
+    need this as a direct C Function */
+    SET_MOD_ATTR(asyncio_get_event_loop, "get_event_loop");
+
     /* asyncio.exceptions */
     WITH_MOD("asyncio.exceptions")
     SET_MOD_ATTR(InvalidStateError, "InvalidStateError")
@@ -160,6 +174,9 @@ mod_state* mod_state_init(PyObject* module){
 
     WITH_MOD("asyncio.coroutines")
     SET_MOD_ATTR(asyncio_iscoroutine_func, "iscoroutine")
+
+    WITH_MOD("traceback")
+    SET_MOD_ATTR(traceback_extract_stack, "extract_stack")
 
    
 
@@ -246,28 +263,29 @@ future_tp_alloc(void* state){
 
 // if you think we should call future_init functions form _asynciomoudle.c directly
 // please throw an issue about it...
-static int 
-future_tp_init(void* state, PyObject* self, PyObject* loop){
-    PyTypeObject* tp = MOD_STATE_CAST(state)->FutureType;
-    PyObject* kwargs = NULL;
-    PyObject* args = PyTuple_New(0);
-    if (args == NULL){
-        return -1;
-    }
-    if (loop != NULL){
-        kwargs = PyDict_New();
-        if (kwargs == NULL){
-            Py_DECREF(args);
-            return -1;
-        }
-        PyDict_SetItemString(kwargs, "loop", loop);
-    }
+// Uncomment if were working with a new version of python.
+// static int
+// future_tp_init(void* state, PyObject* self, PyObject* loop){
+//     PyTypeObject* tp = MOD_STATE_CAST(state)->FutureType;
+//     PyObject* kwargs = NULL;
+//     PyObject* args = PyTuple_New(0);
+//     if (args == NULL){
+//         return -1;
+//     }
+//     if (loop != NULL){
+//         kwargs = PyDict_New();
+//         if (kwargs == NULL){
+//             Py_DECREF(args);
+//             return -1;
+//         }
+//         PyDict_SetItemString(kwargs, "loop", loop);
+//     }
     
-    int ret = tp->tp_init(self, args, kwargs);
-    Py_XDECREF(kwargs);
-    Py_DECREF(args);
-    return ret;
-}
+//     int ret = tp->tp_init(self, args, kwargs);
+//     Py_XDECREF(kwargs);
+//     Py_DECREF(args);
+//     return ret;
+// }
 
 int future_tp_check(void* state, PyObject* self){
     if (!_Future_Check(state, self)){
@@ -317,6 +335,37 @@ static PyObject* task_tp_new(
     return ret;
 };
 
+
+
+/* Added for a shortcut around the future_init functions.
+Throw an issue on github if you want this function exposed 
+in C & Cython. */
+static int 
+Loop_GetDebug(void* state, PyObject* loop){
+    int is_true;
+    PyObject * res = PyObject_CallMethodNoArgs(loop, MOD_STATE_CAST(state)->task_get_debug_kw);
+    if (res == NULL){
+        return -1;
+    }
+    is_true = PyObject_IsTrue(res);
+    Py_DECREF(res);
+    /* have is_true handle -1 results */
+    return is_true;
+}
+
+/* Calls _asyncio.get_event_loop */
+static PyObject*
+Asyncio_GetEventLoop(void* state){
+    return PyObject_CallNoArgs(MOD_STATE_CAST(state)->asyncio_get_event_loop);
+}
+
+/* Shortcut for calling traceback.extract_stack
+ * because writing over multiple versions can get 
+ * annoying. */
+static inline PyObject* 
+Traceback_ExtractStack(void* state){
+    return PyObject_CallNoArgs(MOD_STATE_CAST(state)->traceback_extract_stack);
+}
 
 
 

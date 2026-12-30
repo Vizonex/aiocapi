@@ -1,21 +1,6 @@
 #ifndef __FUTURE_314_H__
 #define __FUTURE_314_H__
 
-/* Scaffold for CPython 3.14
- *
- * Workflow:
- *   1. python tools/fetch.py download 3.14
- *   2. Copy FutureObj/TaskObj layout from refs/asyncio_314.c
- *      (or from tools/types.h) into the structs below.
- *   3. python tools/fetch.py scaffold 3.14
- *      -> fills generated stubs from aiocapi.h
- *   4. Implement stub bodies (remove NotImplementedError paths).
- *   5. python tools/fetch.py status 3.14
- *   6. python tools/fetch.py gen-capsule-code 3.14
- *
- * Capsule source of truth: src/aiocapi/aiocapi.h
- */
-
 #include <Python.h>
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 14)
@@ -109,8 +94,9 @@ typedef struct {
 #  define _Py_CRITICAL_SECTION_ASSERT_OBJECT_LOCKED(op)  /* no-op */
 #endif
 
+// Needed, Do not try this at home!
+extern PyAPI_FUNC(int) _Py_IsInterpreterFinalizing(PyInterpreterState *interp);
 
-    
 
 #ifdef Py_GIL_DISABLED
 /* Don't try this at home kids. It's only used to follow the **exact** instructons outlined in
@@ -920,6 +906,59 @@ task_cancel(void* state, TaskObj *self, PyObject *msg)
 }
 
 
+static int
+future_init(void* state, FutureObj *fut, PyObject *loop)
+{
+    int is_true;
+
+    Py_CLEAR(fut->fut_loop);
+    Py_CLEAR(fut->fut_callback0);
+    Py_CLEAR(fut->fut_context0);
+    Py_CLEAR(fut->fut_callbacks);
+    Py_CLEAR(fut->fut_result);
+    Py_CLEAR(fut->fut_exception);
+    Py_CLEAR(fut->fut_exception_tb);
+    Py_CLEAR(fut->fut_source_tb);
+    Py_CLEAR(fut->fut_cancel_msg);
+    Py_CLEAR(fut->fut_cancelled_exc);
+    Py_CLEAR(fut->fut_awaited_by);
+
+    fut->fut_state = STATE_PENDING;
+    fut->fut_log_tb = 0;
+    fut->fut_blocking = 0;
+    fut->fut_awaited_by_is_set = 0;
+    fut->fut_is_task = 0;
+
+    if (loop == Py_None || loop == NULL) {
+        loop = Asyncio_GetEventLoop(state);
+        if (loop == NULL) {
+            return -1;
+        }
+    }
+    else {
+        Py_INCREF(loop);
+    }
+    fut->fut_loop = loop;
+    is_true = Loop_GetDebug(state, fut->fut_loop);
+    if (is_true < 0){
+        return -1;
+    }
+    if (is_true && !_Py_IsInterpreterFinalizing(PyInterpreterState_GET())) {
+        /* Only try to capture the traceback if the interpreter is not being
+           finalized.  The original motivation to add a `Py_IsFinalizing()`
+           call was to prevent SIGSEGV when a Future is created in a __del__
+           method, which is called during the interpreter shutdown and the
+           traceback module is already unloaded.
+        */
+        fut->fut_source_tb = Traceback_ExtractStack(state);
+        if (fut->fut_source_tb == NULL) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+
 /***************************************************************************
  * Capsule function implementations                                        *
  ***************************************************************************/
@@ -936,7 +975,8 @@ aiocapi_314_Future_New(void* state, PyObject* loop)
     if (self == NULL){
         return NULL;
     }
-    if (future_tp_init(state, self, loop) < 0){
+    if (future_init(state, _Future_CAST(self), loop) < 0){
+        Py_DECREF(self);
         return NULL;
     }
     return self;
