@@ -368,7 +368,7 @@ future_init(void* state, FutureObj *fut, PyObject *loop)
     fut->fut_log_tb = 0;
     fut->fut_blocking = 0;
 
-    if (loop == Py_None) {
+    if (loop == Py_None || loop == NULL) {
         loop = Asyncio_GetEventLoop(state);
         if (loop == NULL) {
             return -1;
