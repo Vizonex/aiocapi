@@ -12,6 +12,13 @@ on:
         default: false
         type: boolean
 
+env:
+  # Keep AIOCAPI Cython Tests turned off so that 
+  # _testcythonapi.pyx is not compiled except durning 
+  # testing.
+  AIOCAPI_NO_BUILD_TESTS: "1"
+
+
 jobs:
   generate-wheels-matrix:
     # Create a matrix of all architectures & versions to build.

@@ -7,6 +7,8 @@ from shutil import rmtree
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 
+NO_BUILD_TESTS = bool(os.getenv("AIOCAPI_NO_BUILD_TESTS", "0"))
+
 
 def package_exists(module: str) -> None:
     """Checks to see if a package exists without needing to import or execute it's code.
@@ -99,23 +101,19 @@ class aiocapi_build_ext(build_ext):
 
 
 extensions = [
-    # NOT READY YET!!!
-    #  Extension(
-    #     "aiocapi._testcapi",
-    #     ["src/aiocapi/_testcapi.c"],
-    # ),
-    # It's being worked on still...
-    Extension(
-        "aiocapi._testcythonapi",
-        ["src/aiocapi/_testcythonapi.pyx"],
-        define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")] if sys.version_info[:2] >= (3, 12) else []
-    ),
     Extension(
         "aiocapi._aiocapi",
         ["src/aiocapi/_aiocapi.c"],
         include_dirs=["src/aiocapi", "src/aiocapi/lib"],
     ),
 ]
+
+if not NO_BUILD_TESTS:
+    extensions.append(Extension(
+        "aiocapi._testcythonapi",
+        ["src/aiocapi/_testcythonapi.pyx"],
+        define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")] if sys.version_info[:2] >= (3, 12) else []
+    ))
 
 if __name__ == "__main__":
     setup(

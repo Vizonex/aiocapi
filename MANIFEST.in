@@ -1,2 +1,3 @@
 include src/aiocapi/*.pxd
 include src/aiocapi/*.h
+exclude src/aiocapi/*.c
