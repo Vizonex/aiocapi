@@ -262,7 +262,7 @@ future_init(void* state, FutureObj *fut, PyObject *loop)
     fut->fut_loop = loop;
 
     /* Simplified version of loop.get_debug */
-    is_true = Loop_GetDebug(fut->fut_loop);
+    is_true = Loop_GetDebug(state, fut->fut_loop);
     if (is_true < 0) {
         return -1;
     }
