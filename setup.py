@@ -108,7 +108,7 @@ extensions = [
     Extension(
         "aiocapi._testcythonapi",
         ["src/aiocapi/_testcythonapi.pyx"],
-        define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")] if sys.version[:2] >= (3, 12) else []
+        define_macros=[("AIOCAPI_ENABLE_CDEF_EXTENSIONS", "1")] if sys.version_info[:2] >= (3, 12) else []
     ),
     Extension(
         "aiocapi._aiocapi",
