@@ -28,6 +28,20 @@ extern "C" {
 
 PyAPI_FUNC(void) _PyErr_ChainStackItem(_PyErr_StackItem *exc_info);
 
+static inline void _PyErr_ClearExcState(_PyErr_StackItem *exc_state) {
+    PyObject *t = exc_state->exc_type;
+    PyObject *v = exc_state->exc_value;
+    PyObject *tb = exc_state->exc_traceback;
+    exc_state->exc_type = NULL;
+    exc_state->exc_value = NULL;
+    exc_state->exc_traceback = NULL;
+    Py_XDECREF(t);
+    Py_XDECREF(v);
+    Py_XDECREF(tb);
+}
+
+
+
 typedef enum {
     STATE_PENDING,
     STATE_CANCELLED,
