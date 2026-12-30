@@ -1,20 +1,6 @@
 #ifndef __FUTURE_310_H__
 #define __FUTURE_310_H__
 
-/* Scaffold for CPython 3.10
- *
- * Workflow:
- *   1. python tools/fetch.py download 3.10
- *   2. Copy FutureObj/TaskObj layout from refs/asyncio_310.c
- *      (or from tools/types.h) into the structs below.
- *   3. python tools/fetch.py scaffold 3.10
- *      -> fills generated stubs from aiocapi.h
- *   4. Implement stub bodies (remove NotImplementedError paths).
- *   5. python tools/fetch.py status 3.10
- *   6. python tools/fetch.py gen-capsule 3.10
- *
- * Capsule source of truth: src/aiocapi/aiocapi.h
- */
 
 #include <Python.h>
 
@@ -42,53 +28,53 @@ extern "C" {
 
 PyAPI_FUNC(void) _PyErr_ChainStackItem(_PyErr_StackItem *exc_info);
 
+static inline void _PyErr_ClearExcState(_PyErr_StackItem *exc_state) {
+    PyObject *t = exc_state->exc_type;
+    PyObject *v = exc_state->exc_value;
+    PyObject *tb = exc_state->exc_traceback;
+    exc_state->exc_type = NULL;
+    exc_state->exc_value = NULL;
+    exc_state->exc_traceback = NULL;
+    Py_XDECREF(t);
+    Py_XDECREF(v);
+    Py_XDECREF(tb);
+}
+
+
+
 typedef enum {
     STATE_PENDING,
     STATE_CANCELLED,
     STATE_FINISHED
 } fut_state;
 
+#define FutureObj_HEAD(prefix)                                              \
+    PyObject_HEAD                                                           \
+    PyObject *prefix##_loop;                                                \
+    PyObject *prefix##_callback0;                                           \
+    PyObject *prefix##_context0;                                            \
+    PyObject *prefix##_callbacks;                                           \
+    PyObject *prefix##_exception;                                           \
+    PyObject *prefix##_exception_tb;                                        \
+    PyObject *prefix##_result;                                              \
+    PyObject *prefix##_source_tb;                                           \
+    PyObject *prefix##_cancel_msg;                                          \
+    fut_state prefix##_state;                                               \
+    int prefix##_log_tb;                                                    \
+    int prefix##_blocking;                                                  \
+    PyObject *dict;                                                         \
+    PyObject *prefix##_weakreflist;                                         \
+    _PyErr_StackItem prefix##_cancelled_exc_state;
+
 typedef struct {
-    PyObject_HEAD
-    PyObject* fut_loop;
-    PyObject* fut_callback0;
-    PyObject *fut_context0;
-    PyObject* fut_callbacks;
-    PyObject* fut_exception;
-    PyObject* fut_exception_tb;
-    PyObject* fut_result;
-    PyObject* fut_source_tb;
-    PyObject* fut_cancel_msg;
-    fut_state fut_state;
-    int fut_log_tb;
-    int fut_log_blocking;
-    PyObject* dict;
-    PyObject* fut_weakreflist;
-    _PyErr_StackItem fut_cancelled_exc_state;
+    FutureObj_HEAD(fut)
 } FutureObj;
 
 typedef struct {
-    PyObject_HEAD
-    PyObject* task_loop;
-    PyObject* task_callback0;
-    PyObject* task_callbacks;
-    PyObject* task_exception;
-    PyObject* task_exception_tb;
-    PyObject* task_result;
-    PyObject* task_source_tb;
-    PyObject* task_cancel_msg;
-    fut_state task_state;
-    int task_log_tb;
-    int task_log_blocking;
-    PyObject* dict;
-    PyObject* task_weakreflist;
-    _PyErr_StackItem task_cancelled_exc_state;
+    FutureObj_HEAD(task)
     PyObject *task_fut_waiter;
-    // PyObject *task_coro;
-    // PyObject *task_name;
-    // XXX: These fields are somehow flipped (No clue why...)
-    PyObject* task_name;
-    PyObject* task_coro;
+    PyObject *task_coro;
+    PyObject *task_name;
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;
@@ -237,6 +223,67 @@ call_soon(void* state, PyObject *loop, PyObject *func, PyObject *arg, PyObject *
     Py_DECREF(handle);
     return 0;
 }
+
+
+
+static int
+future_init(void* state, FutureObj *fut, PyObject *loop)
+{
+    PyObject *res;
+    int is_true;
+    // Replaced in favor of a state string. 
+    // _Py_IDENTIFIER(get_debug);
+
+    // Same to FutureObj_clear() but not clearing fut->dict
+    Py_CLEAR(fut->fut_loop);
+    Py_CLEAR(fut->fut_callback0);
+    Py_CLEAR(fut->fut_context0);
+    Py_CLEAR(fut->fut_callbacks);
+    Py_CLEAR(fut->fut_result);
+    Py_CLEAR(fut->fut_exception);
+    Py_CLEAR(fut->fut_exception_tb);
+    Py_CLEAR(fut->fut_source_tb);
+    Py_CLEAR(fut->fut_cancel_msg);
+    _PyErr_ClearExcState(&fut->fut_cancelled_exc_state);
+
+    fut->fut_state = STATE_PENDING;
+    fut->fut_log_tb = 0;
+    fut->fut_blocking = 0;
+
+    if (loop == Py_None || loop == NULL) {
+        loop = Asyncio_GetEventLoop(state);
+        if (loop == NULL) {
+            return -1;
+        }
+    }
+    else {
+        Py_INCREF(loop);
+    }
+    fut->fut_loop = loop;
+
+    /* Simplified version of loop.get_debug */
+    is_true = Loop_GetDebug(state, fut->fut_loop);
+    if (is_true < 0) {
+        return -1;
+    }
+
+    /* will use Py_IsFinalizing (pythoncapi_compat.h) 
+    instead of _Py_IsFinalizing to properly expose this function */
+    if (is_true && !Py_IsFinalizing()) {
+        /* Only try to capture the traceback if the interpreter is not being
+           finalized.  The original motivation to add a `_Py_IsFinalizing()`
+           call was to prevent SIGSEGV when a Future is created in a __del__
+           method, which is called during the interpreter shutdown and the
+           traceback module is already unloaded.
+        */
+        fut->fut_source_tb = Traceback_ExtractStack(state);
+        if (fut->fut_source_tb == NULL) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
 
 static int
 future_schedule_callbacks(void* state, FutureObj *fut)
@@ -765,7 +812,8 @@ aiocapi_310_Future_New(void* state, PyObject* loop)
     if (self == NULL){
         return NULL;
     }
-    if (future_tp_init(state, self, loop) < 0){
+    if (future_init(state, _Future_CAST(self), loop) < 0){
+        Py_DECREF(self);
         return NULL;
     }
     return self;
